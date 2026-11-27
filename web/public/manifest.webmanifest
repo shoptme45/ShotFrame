@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "ShotFrame Studio",
+  "short_name": "ShotFrame",
+  "description": "Local AI stream clipping, captions, posting calendar, and WebAssembly Studio editor.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#d97757",
+  "background_color": "#141413",
+  "icons": [
+    {
+      "src": "/icons/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

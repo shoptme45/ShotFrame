@@ -1,0 +1,12 @@
+node_modules
+web/node_modules
+.venv
+.cache
+work
+tests
+.git
+.github
+*.log
+.DS_Store
+.env
+.agents

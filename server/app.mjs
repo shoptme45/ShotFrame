@@ -1,0 +1,305 @@
+import express from 'express';import multer from 'multer';import archiver from 'archiver';import fs from 'node:fs';import path from 'node:path';
+import {autoThumbnail,summaryText} from './autothumb.mjs';
+import {clipFacecam} from './stack.mjs';
+import {ROOT,PYTHON} from './config.mjs';import {publicJob} from './jobs.mjs';import {parseSourceUrl,jobSource} from './sources.mjs';import {ensureTranscribed} from './scan.mjs';import {validateOptions} from './options.mjs';
+import {EDIT_TEMPLATES,CAPTION_FONTS,applyTemplate} from './templates.mjs';import {CAPTION_STYLES} from './captions.mjs';import {run} from './process.mjs';import {randomUUID} from 'node:crypto';
+import {PostingQueue} from './posting.mjs';import {UploadLog,guardUploads} from './upload-log.mjs';import {SUMMARY_FORMATS} from './summary.mjs';import {writeMetadataAI,metadataProvider} from './metadata-ai.mjs';import {streamPeople,clipPeople} from './people.mjs';import {probe} from './process.mjs';
+import {ReferenceLibrary} from './references.mjs';
+import {validateClipEdits} from './clip-edits.mjs';import {clipTraits,refreshLessons,loadLessons} from './learning.mjs';import {autoPostJob,loadAutopost,saveAutopost} from './autopost.mjs';import {playedLength,fitPlayed} from './edl.mjs';import {PLAY_MAX,SPAN_MAX,momentShape} from './selection.mjs';import {jobTimeline,bestUnused} from './timeline.mjs';import {MusicLibrary} from './music.mjs';import {titleClips} from './titles.mjs';import {cueSums,loudness,categoryScores} from './moments.mjs';
+// Sound and publishing routes live in their own modules.
+import {registerSoundRoutes} from './sounds.mjs';import {registerPublishRoutes} from './publish-routes.mjs';
+import {registerStudioEngineRoutes,studioEngineStatus} from './studio-engine.mjs';
+import {loadAppSettings,saveAppSettings,mirrorToSaveFolder} from './app-settings.mjs';
+import {AppUpdater} from './updater.mjs';
+import {createDesktopShortcuts} from '../scripts/install-desktop-app.mjs';
+import {YouTubeClient,uploadBody} from './youtube.mjs';import {AutomationStore,AutomationEngine,validateRecipe} from './automation.mjs';import {enrichClip,publicationMetadata,normalizeTemplateMeta} from './context.mjs';import {renderCompilation} from './compilation.mjs';
+const busyStatuses=['queued','running','exporting'];
+const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+function providerReady(options){if(options.picker==='openai'&&!process.env.OPENAI_API_KEY)throw fail('Add OPENAI_API_KEY to .env or use the free heuristic picker');if(options.picker==='anthropic'&&!process.env.ANTHROPIC_API_KEY)throw fail('Add ANTHROPIC_API_KEY to .env or use the free heuristic picker');}
+// Posts added before posts recorded their clip: find the clip by identical export size, else by a unique clip title.
+/** Where a clip sits in its stream, so the upload log can spot a re-cut of a moment that is already posted. */
+export function clipRange(store,{jobId,clipId}={}){try{const job=store.get(jobId),clip=job.clips.find(c=>c.id===clipId);return {video:job.source?.url||'',...(clip?{start:clip.start,end:clip.end,traits:clipTraits(clip)}:{}),format:clip?.settings?.outputFormat||job.options?.outputFormat};}catch{return {};}}
+/** Uploads finished before the log existed (or by automations) are added once, so they count as already posted. */
+export function backfillUploadLog(log,store,posting,engine){const known=new Set(log.list().map(e=>e.videoId)),add=(entry)=>{if(entry.videoId&&!known.has(entry.videoId)){known.add(entry.videoId);log.record(entry);}};
+ for(const p of posting.list())if(p.videoId)add({videoId:p.videoId,url:p.url||'',title:p.metadata?.title||'',format:p.format,via:'calendar',privacy:p.settings?.privacy,publishAt:p.settings?.publishAt,uploadedAt:p.uploadCompletedAt||p.updatedAt,fingerprint:p.fingerprint,source:p.source&&{jobId:p.source.jobId,clipId:p.source.clipId,...clipRange(store,p.source),format:undefined}});
+ try{for(const a of engine.store.list())for(const pub of a.publications||[])if(pub.videoId)add({videoId:pub.videoId,url:pub.url||'',title:pub.metadata?.title||'',via:'automation',privacy:pub.visibility,publishAt:pub.publishAt,uploadedAt:pub.uploadCompletedAt,source:{jobId:pub.jobId,clipId:pub.clipId,...clipRange(store,pub)}});}catch{/* automations folder may be missing */}}
+export function linkOldPosts(store,posting){
+ const orphans=posting.list().filter(p=>!p.source);if(!orphans.length)return;
+ const outs=store.list().flatMap(job=>[...(job.exports||[]).map(o=>({job,clipId:o.clipId,title:job.clips?.find(c=>c.id===o.clipId)?.title,filename:o.filename})),...(job.summary?[{job,clipId:'stream-summary',title:`Stream summary · ${job.title||'stream'}`,filename:job.summary.filename}]:[])]).flatMap(o=>{try{return [{...o,stat:fs.statSync(path.join(store.folder(o.job.id),'exports',o.filename))}];}catch{return [];}});
+ for(const p of orphans){const bySize=outs.filter(o=>o.stat.size===p.media?.size),byTitle=outs.filter(o=>o.title&&o.title===p.label),hit=bySize.length===1?bySize[0]:byTitle.length===1?byTitle[0]:null;
+  if(hit)posting.link(p.id,{jobId:hit.job.id,clipId:hit.clipId,videoMtime:bySize.length===1?hit.stat.mtimeMs:0});}
+}
+export function createApp({store,queue,youtube:client=new YouTubeClient(),automations,references=new ReferenceLibrary(),writeMetadata=writeMetadataAI,cacheRoot,updater:injectedUpdater,onRequestRestart}={}){
+ const uploadLog=new UploadLog(path.join(store.root,'posting','upload-log.json')),youtube=guardUploads(client,uploadLog,source=>clipRange(store,source));
+ const engine=automations||new AutomationEngine({store:new AutomationStore(path.join(store.root,'automations')),jobs:store,queue,youtube,compile:(job,ids,options)=>renderCompilation(job,ids,{...options,folder:store.folder(job.id)})});
+ const posting=new PostingQueue({root:path.join(store.root,'posting'),youtube});linkOldPosts(store,posting);backfillUploadLog(uploadLog,store,posting,engine);if(process.env.POSTING_AUTO!=='0')posting.startAuto();const app=express();app.locals.posting=posting;app.locals.automation=engine;app.locals.youtube=youtube;app.locals.references=references;
+ const getBusyReason=()=>{if(posting?.active)return 'Active YouTube upload batch';if(queue?.active)return 'Active clip processing or export';if(queue?.tasks?.length)return 'Queued clip jobs';if(engine?.active?.size)return 'Active live automation';return '';};
+ const updater=injectedUpdater||new AppUpdater({storeRoot:store.root,getBusyReason,onRequestRestart});
+ app.locals.updater=updater;
+ const checkDeferred=()=>updater.maybeApplyDeferred?.();
+ // Channel lessons: view counts of uploaded Shorts, refreshed a minute after start and every 12 h while connected.
+ const learn=async()=>{if(!client.status().connected)return null;try{return await refreshLessons({youtube:client,log:uploadLog,store,root:store.root});}catch(e){console.warn(`Channel lessons: ${e.message}`);return null;}};
+ if(process.env.LESSONS_AUTO!=='0'){const first=setTimeout(learn,60e3),every=setInterval(learn,12*3600e3);first.unref?.();every.unref?.();}
+ app.locals.learn=learn;
+ // Auto-post (off by default): a finished project's best clips go to the calendar, the top ones upload right away.
+ const autoPost=async id=>{try{const job=store.get(id);if(job.status!=='complete')return null;return await autoPostJob(job,{store,posting,youtube,settings:loadAutopost(store.root)});}catch(e){try{store.update(id,{autoPosted:{error:e.message,at:new Date().toISOString()}});}catch{}return null;}finally{checkDeferred();}};
+ if(queue){queue.onPipelineDone=autoPost;queue.onExportReady=(job,out)=>{mirrorToSaveFolder(out.file,out.filename,store.root);checkDeferred();};}app.locals.autoPost=autoPost;app.disable('x-powered-by');
+ app.use((req,res,next)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('X-Frame-Options','SAMEORIGIN');
+  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  const allowed=['localhost','127.0.0.1','[::1]','::1'];
+  if(!allowed.includes(req.hostname)&&!process.env.ALLOW_REMOTE_HOST)return res.status(403).json({error:'Use this app through localhost'});
+  if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers.origin){
+    try{
+      const origin=new URL(req.headers.origin);
+      if((!allowed.includes(origin.hostname)&&!process.env.ALLOW_REMOTE_HOST)||(!['5173','5174',String(req.socket.localPort)].includes(origin.port)&&!process.env.ALLOW_REMOTE_HOST))return res.status(403).json({error:'Cross-origin changes are blocked'});
+    }catch{return res.status(403).json({error:'Invalid request origin'});}
+  }
+  next();
+ });
+ app.use(express.json({limit:'2mb'}));
+ // The app may live under a dot-folder (for example ~/.projects); Express refuses those paths unless told otherwise.
+ const FILES={dotfiles:'allow'};const externalBusyJobs=new Set();const get=(req)=>store.get(req.params.id);
+ const editable=job=>{if(externalBusyJobs.has(job.id)||[...engine.active.values()].some(a=>a.jobId===job.id))throw fail('Stop this job’s automation before editing or exporting it',409);if(queue.isBusy(job.id)||busyStatuses.includes(job.status))throw fail('Wait for this job to finish or cancel it before editing',409);};
+const assToHex=(s,fallback='#ffffff')=>{const m=String(s||'').match(/&H[0-9a-f]{2}([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})&/i);return m?`#${m[3]}${m[2]}${m[1]}`.toLowerCase():fallback;};
+const buildCaptionTemplates=()=>Object.entries(CAPTION_STYLES).map(([id,cfg])=>({id,label:cfg.label||id,font:cfg.font||'Work Sans',size:Number(cfg.size)||100,uppercase:Boolean(cfg.uppercase||cfg.case==='upper'),outline:Number(cfg.outline??4),color:assToHex(cfg.active,'#ffffff'),outlineColor:assToHex(cfg.outlineColor,'#000000'),background:Boolean(cfg.box||cfg.boxStyle==='solid'),backgroundColor:cfg.box?'#0f2118d9':cfg.boxStyle==='solid'?`${assToHex(cfg.boxColor,'#000000')}d9`:'#141413cc'}));
+ app.get('/api/health',(req,res)=>{const modelRoot=path.join(ROOT,'.cache/models');const appCfg=loadAppSettings(store.root);const up=updater.status();res.json({name:'ShotFrame',local:true,pythonReady:fs.existsSync(PYTHON),providers:{heuristic:true,openai:!!process.env.OPENAI_API_KEY,anthropic:!!process.env.ANTHROPIC_API_KEY,judge:metadataProvider()},cachedModels:fs.existsSync(modelRoot)?fs.readdirSync(modelRoot).filter(f=>fs.existsSync(path.join(modelRoot,f,'model.bin'))):[],styles:Object.keys(CAPTION_STYLES),captionTemplates:buildCaptionTemplates(),templates:EDIT_TEMPLATES.map(t=>({...t,reference:references.info(t.id)})),fonts:CAPTION_FONTS,features:{faceTrack:fs.existsSync(path.join(modelRoot,'face/blaze_face_short_range.tflite')),music:true,creatorStyles:true,studioEngine:true,updater:true,desktopApp:true},studioEngine:studioEngineStatus(cacheRoot),defaultSaveDir:appCfg.defaultSaveDir,systemDownloadsDir:appCfg.systemDownloadsDir,version:up.repo?.version||'0.3.0',bootId:up.bootId,commit:up.repo?.shortCommit||'',updateAvailable:up.updateAvailable,updaterState:up.state,supervised:up.supervised,desktopApp:up.desktopApp,youtube:youtube.status()});});
+ app.get('/api/settings',(req,res)=>res.json(loadAppSettings(store.root)));
+ app.put('/api/settings',(req,res)=>res.json(saveAppSettings(store.root,req.body||{})));
+ app.get('/api/updater/status',async(req,res)=>res.json(await updater.refreshStatus()));
+ app.get('/api/updater/events',(req,res)=>{res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive'});res.flushHeaders();const sendStatus=st=>res.write(`event: status\ndata: ${JSON.stringify(st)}\n\n`);const sendReload=info=>res.write(`event: reload\ndata: ${JSON.stringify(info)}\n\n`);updater.refreshStatus().then(sendStatus).catch(()=>sendStatus(updater.status()));updater.on('update',sendStatus);updater.on('reload',sendReload);const timer=setInterval(()=>res.write(': keepalive\n\n'),15000);req.on('close',()=>{clearInterval(timer);updater.off('update',sendStatus);updater.off('reload',sendReload);});});
+ app.put('/api/updater/settings',(req,res)=>res.json(updater.updateSettings(req.body||{})));
+ app.post('/api/updater/check',async(req,res)=>res.json(await updater.check(req.body||{})));
+ app.post('/api/updater/apply',async(req,res)=>res.json(await updater.apply(req.body||{})));
+ app.post('/api/app/shortcut',async(req,res)=>res.json(await createDesktopShortcuts(ROOT)));
+ app.get('/api/templates/:id/reference',(req,res)=>{const info=references.info(req.params.id);if(!info)throw fail('Original reference not found',404);res.json(info);});
+ app.post('/api/templates/:id/reference/load',(req,res)=>{if(!references.info(req.params.id))throw fail('Original reference not found',404);res.status(202).json(references.start(req.params.id));});
+ app.get('/api/templates/:id/reference/timeline',(req,res)=>res.json(references.timeline(req.params.id)));
+ app.get('/api/templates/:id/reference/:kind',(req,res)=>{if(!['video','poster'].includes(req.params.kind))throw fail('Invalid reference file kind');const info=references.info(req.params.id);if(!info?.available)throw fail('Load this original reference first',404);res.set('Cache-Control','private, max-age=3600');res.sendFile(references.file(req.params.id,req.params.kind),{dotfiles:'allow'});});
+ app.get('/api/youtube/status',(req,res)=>res.json(youtube.status()));
+ app.get('/api/autopost',(req,res)=>res.json({...loadAutopost(store.root),connected:client.status().connected}));
+ app.put('/api/autopost',(req,res)=>{let s;try{s=saveAutopost(store.root,req.body||{});}catch(e){throw fail(e.message);}if(s.enabled&&!client.status().connected)return res.status(409).json({...s,error:'Saved. Connect YouTube in Automation so the clips can upload.'});res.json(s);});
+ app.post('/api/jobs/:id/autopost',async(req,res)=>{const job=get(req);if(job.status!=='complete')throw fail('Wait until the project finishes editing');const settings={...loadAutopost(store.root),enabled:true};if(job.autoPosted&&!job.autoPosted.error)throw fail('This project was already auto-posted');store.update(job.id,{autoPosted:null});const r=await autoPostJob(store.get(job.id),{store,posting,youtube,settings});res.json(r);});
+ app.get('/api/lessons',(req,res)=>res.json(loadLessons(store.root)||{videos:0,traits:{}}));
+ app.post('/api/lessons/refresh',async(req,res)=>{if(!client.status().connected)return res.status(409).json({error:'Connect a YouTube channel first'});const r=await learn();if(!r)return res.status(502).json({error:'Could not read view counts from YouTube'});res.json(r);});
+ app.post('/api/youtube/configure',(req,res)=>{if(posting.active)throw fail('Stop the posting batch before changing accounts',409);for(const a of engine.store.list())if(a.enabled)engine.stop(a.id);res.json(youtube.configure(req.body));});
+ app.post('/api/youtube/connect',(req,res)=>{const origin=req.headers.origin||`http://localhost:${req.socket.localPort}`;res.json({url:youtube.authorizeUrl(origin+'/api/youtube/callback')});});
+ app.get('/api/youtube/callback',async(req,res)=>{await youtube.callback(req.query);res.type('html').send('<!doctype html><title>YouTube connected</title><h1>YouTube connected</h1><p>You can close this window and return to OpenClip.</p>');});
+ app.post('/api/youtube/disconnect',(req,res)=>{if(posting.active)throw fail('Stop the posting batch before disconnecting',409);for(const a of engine.store.list())if(a.enabled)engine.stop(a.id);youtube.disconnect();res.json(youtube.status());});
+ app.get('/api/automations',(req,res)=>res.json(engine.store.list()));
+ app.post('/api/automations',(req,res)=>res.status(201).json(engine.store.create(req.body)));
+ app.put('/api/automations/:id',(req,res)=>{if(engine.active.has(req.params.id))throw fail('Stop the script before changing it',409);const old=engine.store.get(req.params.id),recipe=validateRecipe(req.body);if(old.jobs.length&&recipe.url!==old.recipe.url)throw fail('Create a new workflow to change the source after clip jobs exist');res.json(engine.store.update(req.params.id,{recipe}));});
+ app.post('/api/automations/:id/start',(req,res)=>{const a=engine.store.get(req.params.id);if(a.publications.some(p=>externalBusyJobs.has(p.jobId)))throw fail('Wait for the active upload before starting this workflow',409);res.status(202).json(engine.start(req.params.id));});
+ app.post('/api/automations/:id/stop',(req,res)=>res.json(engine.stop(req.params.id)));
+ app.get('/api/automations/:id/script',(req,res)=>{const a=engine.store.get(req.params.id);res.attachment('openclip-script.json').json(a.recipe);});
+ app.post('/api/automations/:id/retry-upload',async(req,res)=>{const a=engine.store.get(req.params.id);if(engine.active.has(a.id))throw fail('Wait for the active script or stop it first',409);const publication=a.publications.find(p=>p.key===req.body.key);if(!publication)throw fail('Publication not found',404);if(externalBusyJobs.has(publication.jobId))throw fail('This job already has an active upload',409);externalBusyJobs.add(publication.jobId);try{await engine.publishJob(a.id,store.get(publication.jobId));}finally{externalBusyJobs.delete(publication.jobId);}res.json(engine.store.get(a.id));});
+ const sourceFile=p=>{if(!p.source)return null;try{const job=store.get(p.source.jobId);if(p.source.clipId==='stream-summary')return job.summary?{job,clip:{dirty:false},file:path.join(store.folder(job.id),'exports',job.summary.filename)}:null;const clip=job.clips.find(c=>c.id===p.source.clipId),out=job.exports.find(e=>e.clipId===p.source.clipId);if(!clip||!out)return null;return {job,clip,file:path.join(store.folder(job.id),'exports',out.filename)};}catch{return null;}};
+ app.get('/api/posting',(req,res)=>{const all=posting.list(),keeper=new Map(),rank=p=>p.videoId||posting.public(p).locked?0:p.settings?.privacy==='schedule'?1:2;for(const p of [...all].sort((a,b)=>rank(a)-rank(b)||a.createdAt.localeCompare(b.createdAt)))if(p.source){const k=`${p.source.jobId}/${p.source.clipId}`;if(!keeper.has(k))keeper.set(k,p);}res.json({active:posting.active,posts:all.map(p=>{const s=sourceFile(p),twin=!p.videoId&&posting.postedTwin(p,all),first=p.source&&keeper.get(`${p.source.jobId}/${p.source.clipId}`),hit=!p.videoId&&!posting.public(p).locked&&!p.allowRepeat&&uploadLog.findRepeat({fingerprint:p.fingerprint,source:p.source&&{...p.source,...clipRange(store,p.source)},title:p.metadata?.title}),pub={...posting.public(p),repeatOf:hit?{videoId:hit.entry.videoId,url:hit.entry.url||'',title:hit.entry.title||'',reason:hit.reason,uploadedAt:hit.entry.uploadedAt||''}:undefined,...(twin?{postedAs:{id:twin.id,title:twin.metadata?.title||'',url:twin.url||''}}:!p.videoId&&!posting.public(p).locked&&first&&first.id!==p.id?{duplicateOf:first.id}:{})};if(!s)return {...pub,sourceMissing:!!p.source};let mtime=0;try{mtime=fs.statSync(s.file).mtimeMs;}catch{}return {...pub,sourceTitle:s.job.title,clipDirty:!!s.clip.dirty,newerVideo:!pub.locked&&!s.clip.dirty&&mtime>(p.source.videoMtime||0)+1};})});});
+ app.post('/api/posting/schedule',(req,res)=>{const {ids,start,times,upload,daily}=req.body||{};if(!Array.isArray(ids)||!ids.length||ids.length>50||new Set(ids).size!==ids.length)throw fail('Choose 1–50 distinct posts');const posts=posting.schedule(ids,{start,times,offset:'+08:00',daily:!!daily});let uploading=false;if(daily&&youtube.status().connected&&process.env.POSTING_AUTO!=='0')posting.tick().catch(()=>{});else if(upload){if(!youtube.status().connected)throw fail('Scheduled. Connect YouTube in Automation to upload them.',409);if(!posting.active){uploading=true;posting.run(ids).catch(()=>{});}}res.json({posts:posts.map(p=>posting.public(p)),uploading});});
+ app.post('/api/posting/:id/refresh-video',async(req,res)=>{const p=posting.get(req.params.id),s=sourceFile(p);if(!s)throw fail('The original clip for this post no longer exists',404);if(s.clip.dirty)throw fail('Re-export the clip first, then update the post video',409);const media=await probe(s.file);res.json(posting.public(posting.replaceVideo(p.id,s.file,media)));});
+ // Pre-fills the clip's Post panel: generated YouTube metadata plus the export's real format.
+ app.get('/api/jobs/:id/clips/:clipId/publication',async(req,res)=>{const job=store.get(req.params.id);if(req.params.clipId==='stream-summary'){if(!job.summary)throw fail('Stream summary is not ready',404);return res.json({metadata:job.summary.metadata,exported:true,format:job.summary.format,media:{width:job.summary.width,height:job.summary.height,duration:job.summary.duration},connected:youtube.status().connected,channelTitle:youtube.status().channelTitle,ai:!!metadataProvider()});}const clip=job.clips.find(c=>c.id===req.params.clipId),output=job.exports.find(e=>e.clipId===req.params.clipId);if(!clip)throw fail('Clip not found',404);const media=output?await probe(path.join(store.folder(job.id),'exports',output.filename)):null;res.json({metadata:clip.metadata||publicationMetadata(clip,job),exported:!!output&&!clip.dirty,format:media&&media.width>media.height?'video':'shorts',media:media&&{width:media.width,height:media.height,duration:media.duration},connected:youtube.status().connected,channelTitle:youtube.status().channelTitle,ai:!!metadataProvider()});});
+ // Claude drafts a hook title, description, hashtags and tags from the clip's own transcript (plus trending titles when connected).
+ app.post('/api/jobs/:id/clips/:clipId/metadata/ai',async(req,res)=>{const job=store.get(req.params.id),folder=store.folder(job.id),summary=req.params.clipId==='stream-summary'?job.summary:null,clip=summary?null:job.clips.find(c=>c.id===req.params.clipId);if(!summary&&!clip)throw fail(req.params.clipId==='stream-summary'?'Build the stream summary first':'Clip not found',404);
+  const file=path.join(folder,'transcript.json'),words=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')).words||[]:[],inside=ranges=>words.map((w,i)=>({...w,text:clip?.wordEdits?.[i]??w.text})).filter(w=>ranges.some(([a,b])=>w.end>a&&w.start<b)).map(w=>w.text).join(' ');
+  const format=req.body.format==='video'||req.body.format==='shorts'?req.body.format:summary?summary.format:(clip.settings?.outputFormat||job.options.outputFormat||'shorts');const categoryId=String(req.body.categoryId||clip?.metadata?.categoryId||summary?.metadata?.categoryId||'24');
+  let trending=[];if(req.body.trending!==false&&youtube.status().connected){try{trending=await youtube.trending({regionCode:process.env.YOUTUBE_REGION||'PH',categoryId});}catch{/* trending is optional context */}}
+  const draft=await writeMetadata({kind:summary?'summary':'clip',format,sourceTitle:job.title,contextText:clip?.settings?.contextText||job.options.contextText||clip?.contextText||'',transcript:summary?inside(summary.moments.map(m=>[m.start,m.end])):inside([[clip.start,clip.end]]),moments:summary?.moments||[],chapters:summary?.chapters||[],trending,sourceUrl:job.source?.url||'',people:clipPeople(streamPeople(job,{folder}),summary?'':inside([[clip.start-30,clip.end+15]])),fallbackTitle:clip?.title||''}).catch(e=>{throw fail(e.message,502);});
+  res.json({metadata:{title:draft.title,description:draft.description,tags:draft.tags,categoryId},hashtags:draft.hashtags,rationale:draft.rationale,trendingUsed:trending.length,model:draft.model});});
+ const inCalendar=async(res,jobId,clipId,file)=>{const mine=posting.list().filter(p=>p.source?.jobId===jobId&&p.source?.clipId===clipId),posted=mine.find(p=>p.videoId||posting.public(p).locked);if(posted){res.json({...posting.public(posted),existing:'posted'});return true;}const draft=mine[0];if(!draft)return false;let mtime=0;try{mtime=fs.statSync(file).mtimeMs;}catch{}const fresh=mtime>(draft.source.videoMtime||0)+1?posting.replaceVideo(draft.id,file,await probe(file)):draft;res.json({...posting.public(fresh),existing:fresh===draft?'same':'updated'});return true;};
+ app.post('/api/posting/export',async(req,res)=>{const job=store.get(req.body.jobId);editable(job);if(req.body.clipId==='stream-summary'){if(!job.summary)throw fail('Build the stream summary first');const file=path.join(store.folder(job.id),'exports',job.summary.filename);if(await inCalendar(res,job.id,'stream-summary',file))return;const media=await probe(file);const post=posting.create(file,media,{...req.body,metadata:req.body.metadata||job.summary.metadata,label:`Stream summary · ${job.title||'stream'}`,source:{jobId:job.id,clipId:'stream-summary'}});res.status(201).json(posting.public(post));
+  // A summary is a regular video too: its thumbnail comes from its best moment, with words from the summary's title.
+  const best=[...job.clips].filter(c=>c.kept!==false).sort((x,y)=>(y.score||0)-(x.score||0))[0];if(best&&req.body.autoThumbnail!==false)thumbnailFor(post,job,best,summaryText(post.metadata?.title||job.title,job)||undefined);return;}const clip=job.clips.find(c=>c.id===req.body.clipId),output=job.exports.find(e=>e.clipId===req.body.clipId);if(!clip||!output||clip.dirty)throw fail('Export the saved clip edits before scheduling');const file=path.join(store.folder(job.id),'exports',output.filename);if(await inCalendar(res,job.id,clip.id,file))return;const media=await probe(file);const metadata=req.body.metadata||clip.metadata||publicationMetadata(clip,job);const post=posting.create(file,media,{...req.body,metadata,label:clip.title,source:{jobId:job.id,clipId:clip.id}});res.status(201).json(posting.public(post));
+  // Regular videos get an automatic thumbnail in the background (Shorts cannot have one set through the API).
+  if(post.format==='video'&&req.body.autoThumbnail!==false)thumbnailFor(post,job,clip);
+ });
+ function thumbnailFor(post,job,clip,text){const temp=path.join(posting.folder(post.id),'thumbnail.auto.jpg');autoThumbnail(job,store.folder(job.id),clip,temp,{text}).then(made=>{if(!posting.get(post.id).thumbnail)posting.setThumbnail(post.id,{time:null,text:made.text,file:temp,auto:true});}).catch(e=>{try{posting.save({...posting.get(post.id),thumbnailError:`Automatic thumbnail failed: ${e.message}`});}catch{}}).finally(()=>fs.rmSync(temp,{force:true}));}
+ const finishedUpload=multer({storage:multer.diskStorage({destination:(req,file,cb)=>cb(null,posting.root),filename:(req,file,cb)=>{if(path.extname(file.originalname).toLowerCase()!=='.mp4')return cb(fail('Choose an already edited MP4'));cb(null,`incoming-${randomUUID()}.mp4`);}}),limits:{fileSize:4*1024**3,files:1,fields:2}});
+ app.post('/api/posting/upload',finishedUpload.single('video'),async(req,res)=>{if(!req.file)throw fail('Choose a finished MP4');try{const input=JSON.parse(req.body.post||'{}');const media=await probe(req.file.path);res.status(201).json(posting.public(posting.create(req.file.path,media,input)));}finally{fs.unlinkSync(req.file.path);}});
+ app.delete('/api/posting/:id',(req,res)=>{posting.remove(req.params.id);res.json({ok:true});});
+ app.put('/api/posting/:id',(req,res)=>res.json(posting.public(posting.edit(req.params.id,req.body))));
+ app.get('/api/posting/:id/video',(req,res)=>res.sendFile(posting.get(req.params.id).file,FILES));
+ app.post('/api/posting/run',(req,res)=>{if(posting.active)throw fail('A posting batch is already uploading',409);if(!youtube.status().connected)throw fail('Connect your channel in Automation first');const ids=req.body.ids;if(!Array.isArray(ids)||!ids.length||ids.length>50||new Set(ids).size!==ids.length)throw fail('Choose 1–50 distinct posts');ids.forEach(id=>posting.get(id));posting.run(ids,{allowRepeat:req.body.allowRepeat===true}).catch(error=>console.error('Posting batch:',error.message));res.status(202).json({ok:true});});
+ app.get('/api/posting/log',(req,res)=>res.json({uploads:uploadLog.list().sort((a,b)=>String(b.uploadedAt).localeCompare(String(a.uploadedAt)))}));
+ app.post('/api/posting/stop',(req,res)=>{posting.stop();res.json({ok:true});});
+ app.get('/api/jobs',(req,res)=>res.json(store.list().map(publicJob)));
+ app.post('/api/jobs',(req,res)=>{const source=jobSource(parseSourceUrl(req.body.url)),options=validateOptions(req.body.options||{});providerReady(options);const job=store.create(source,options);queue.enqueue(job.id);res.status(202).json(publicJob(store.get(job.id)));});
+ const upload=multer({storage:multer.diskStorage({destination:(req,file,cb)=>cb(null,store.folder(req.uploadJob.id)),filename:(req,file,cb)=>{const ext=path.extname(file.originalname).toLowerCase();if(!['.mp4','.mov','.mkv','.webm','.m4v'].includes(ext))return cb(fail('Choose an MP4, MOV, MKV, WebM or M4V video'));cb(null,'source'+ext);}}),limits:{fileSize:4*1024**3,files:1,fields:5}});
+ app.post('/api/jobs/upload',(req,res,next)=>{req.uploadJob=store.create({type:'upload'},{});next();},upload.single('video'),(req,res)=>{if(!req.file)throw fail('Choose a video file');let input;try{input=JSON.parse(req.body.options||'{}');}catch{throw fail('Invalid upload options');}const options=validateOptions(input);providerReady(options);const job=store.update(req.uploadJob.id,{source:{type:'upload',path:req.file.path,name:req.file.originalname},sourcePath:req.file.path,title:req.file.originalname,options});queue.enqueue(job.id);res.status(202).json(publicJob(job));});
+ app.get('/api/jobs/:id',(req,res)=>res.json(publicJob(get(req))));
+ app.get('/api/jobs/:id/events',(req,res)=>{const job=get(req);res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive'});res.flushHeaders();const send=j=>{if(j.id===job.id)res.write(`event: job\ndata: ${JSON.stringify(publicJob(j))}\n\n`);};send(job);store.on('update',send);const timer=setInterval(()=>res.write(': keepalive\n\n'),15000);req.on('close',()=>{clearInterval(timer);store.off('update',send);});});
+ app.delete('/api/jobs/:id',(req,res)=>{const job=get(req);if(externalBusyJobs.has(job.id)||[...engine.active.values()].some(a=>a.jobId===job.id))throw fail('Stop this project’s automation before deleting it',409);if(queue.isBusy(job.id)||busyStatuses.includes(job.status))throw fail('Cancel processing before deleting this project',409);store.remove(job.id);res.json({ok:true,id:job.id});});
+ app.post('/api/jobs/:id/cancel',(req,res)=>{const job=get(req);if(!queue.isBusy(job.id))throw fail('This job is not processing',409);queue.cancel(job.id);res.json({ok:true});});
+ app.post('/api/jobs/:id/retry',(req,res)=>{const job=get(req);if(queue.isBusy(job.id))throw fail('This job is already processing',409);queue.enqueue(job.id);res.status(202).json(publicJob(store.get(job.id)));});
+ app.post('/api/jobs/:id/context',(req,res)=>{const job=get(req);editable(job);const transcript=JSON.parse(fs.readFileSync(path.join(store.folder(job.id),'transcript.json'),'utf8'));const clips=job.clips.map(c=>({...enrichClip(c,transcript,job),dirty:true}));res.json(publicJob(store.update(job.id,{clips,compilation:null})));});
+ app.post('/api/jobs/:id/compilation',(req,res)=>{const job=get(req);editable(job);const ids=req.body.clipIds||job.clips.filter(c=>c.kept).map(c=>c.id);if(!Array.isArray(ids)||ids.length<2||ids.length>5||new Set(ids).size!==ids.length||ids.some(id=>!job.clips.some(c=>c.id===id)))throw fail('Choose 2–5 distinct clips');if(req.body.title!==undefined&&(typeof req.body.title!=='string'||req.body.title.length>80))throw fail('Compilation title must be under 80 characters');job.compilation=null;job.options.compilationTitle=req.body.title||job.options.compilationTitle||'Selected moments';store.save(job);queue.enqueue(job.id,'compilation',ids);res.status(202).json(publicJob(store.get(job.id)));});
+ app.post('/api/jobs/:id/summary',(req,res)=>{const job=get(req);editable(job);const format=req.body.format,cfg=SUMMARY_FORMATS[format];if(!cfg)throw fail('Choose main video or Shorts');const targetSeconds=Number(req.body.targetSeconds??cfg.defaultTarget);if(!cfg.targets.includes(targetSeconds))throw fail(`Choose a length of ${cfg.targets.join(', ')} seconds`);if(!fs.existsSync(path.join(store.folder(job.id),'transcript.json')))throw fail('Find clips first so the stream is transcribed');queue.enqueue(job.id,'summary',[],{format,targetSeconds});res.status(202).json(publicJob(store.get(job.id)));});
+ app.get('/api/jobs/:id/summary',(req,res)=>{const job=get(req);if(!job.summary)throw fail('Stream summary is not ready',404);const file=req.query.type==='jpg'?job.summary.thumbnail:job.summary.filename;if(req.query.download)return res.download(path.join(store.folder(job.id),'exports',file),file,FILES);res.sendFile(path.join(store.folder(job.id),'exports',file),FILES);});
+ app.get('/api/jobs/:id/compilation',(req,res)=>{const job=get(req);if(!job.compilation)throw fail('Compilation is not ready',404);res.download(path.join(store.folder(job.id),'exports',job.compilation.filename),'ranked-compilation.mp4',FILES);});
+ app.get('/api/jobs/:id/transcript',(req,res)=>{const job=get(req),file=path.join(store.folder(job.id),'transcript.json');if(!fs.existsSync(file))throw fail('Transcript is not ready',404);res.sendFile(file,FILES);});
+ app.post('/api/jobs/:id/templates',async(req,res)=>{const job=get(req);editable(job);const ids=req.body.clipIds;if(!Array.isArray(ids)||!ids.length||ids.length>12||ids.some(id=>!job.clips.some(c=>c.id===id)))throw fail('Choose existing clips for the template');
+  const apply=c=>({...c,dirty:true,settings:validateOptions(applyTemplate(req.body.templateId,{...job.options,...c.settings}))});apply(job.clips.find(c=>ids.includes(c.id)));
+  // Hooks not yet in the Gen-Z voice are rewritten once; hooks the owner typed (edited, or a hook text that differs from the written hook) stay.
+  const needsGenz=c=>!c.hookEdited&&c.hookVoice!=='genz'&&!(c.settings?.hookText&&c.settings.hookText!==c.hook);
+  // A template with its own hook voice (Glow Card) rewrites the on-screen hooks of those clips; titles, packaging and hooks the owner edited stay.
+  const hooks=new Map();if(normalizeTemplateMeta(EDIT_TEMPLATES.find(t=>t.id===req.body.templateId)?.metadata)?.hookVoice==='genz'){const folder=store.folder(job.id),picked=job.clips.filter(c=>ids.includes(c.id)&&needsGenz(c)).map(apply);
+   try{if(picked.length){const transcript=JSON.parse(fs.readFileSync(path.join(folder,'transcript.json'),'utf8'));for(const c of (await titleClips(job,picked,transcript,{folder})).clips)if(c.hook)hooks.set(c.id,c.hook);}}catch{/* keep the current hooks */}}
+  const fresh=get(req);editable(fresh);const clips=fresh.clips.map(c=>{if(!ids.includes(c.id))return c;const next=apply(c),hook=hooks.get(c.id);return hook&&needsGenz(c)?{...next,hook,hookVoice:'genz',settings:{...next.settings,hookText:hook}}:next;});res.json(publicJob(store.update(job.id,{clips,compilation:null})));
+ });
+ const musicUpload=multer({storage:multer.diskStorage({destination:(req,file,cb)=>cb(null,store.folder(req.params.id)),filename:(req,file,cb)=>{const ext=path.extname(file.originalname).toLowerCase();if(!['.mp3','.wav','.m4a','.ogg','.flac'].includes(ext))return cb(fail('Choose an MP3, WAV, M4A, OGG or FLAC music file'));cb(null,`music-${randomUUID()}${ext}`);}}),limits:{fileSize:200*1024**2,files:1}});
+ app.post('/api/jobs/:id/music',(req,res,next)=>{editable(get(req));next();},musicUpload.single('music'),async(req,res)=>{
+  if(!req.file)throw fail('Choose a local music file');const data=await run('ffprobe',['-v','error','-show_streams','-show_format','-of','json',req.file.path]);const meta=JSON.parse(data.stdout);if(!meta.streams?.some(s=>s.codec_type==='audio')||!Number.isFinite(Number(meta.format?.duration)))throw fail('This file does not contain a readable audio track');
+  const job=get(req);res.json(publicJob(store.update(job.id,{musicPath:req.file.path,musicName:req.file.originalname,clips:job.clips.map(c=>({...c,dirty:c.dirty||!!c.settings?.musicEnabled}))})));
+ });
+ app.get('/api/jobs/:id/source',(req,res)=>{const job=get(req);if(!job.sourcePath||!fs.existsSync(job.sourcePath))throw fail('Source is not ready',404);res.set('Accept-Ranges','bytes');res.sendFile(job.sourcePath,FILES);});
+ app.patch('/api/jobs/:id/clips/:clipId',(req,res)=>{
+  const job=get(req);editable(job);const index=job.clips.findIndex(c=>c.id===req.params.clipId);if(index<0)throw fail('Clip not found',404);const old=job.clips[index],body=req.body;let start=body.start??old.start,end=body.end??old.end;
+  if(typeof start!=='number'||typeof end!=='number'||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>job.metadata.duration||end<=start||end-start>180)throw fail('Choose a range of up to 3 minutes within the source');
+  // Cuts and extra parts are source ranges; the 60 s rule applies to what plays after pause trimming, not to the span.
+  const moments=validateClipEdits(body,{...old,start,end},{duration:job.metadata.duration}),cuts=moments.cuts??(old.cuts||[]).filter(c=>c.start>=start&&c.end<=end),parts=moments.parts??old.parts??[];
+  // Meme templates make shorter clips (from 10 s); everything else needs 20 s of source.
+  const least=Math.min(20,momentShape({...job.options,...old.settings,...(body.settings||{})})?.min??20);if(end-start<least)throw fail(`Choose at least ${least} seconds of source footage`);
+  const playing=(words,a,b)=>playedLength(words,{...old,start:a,end:b,cuts,parts,effects:moments.effects??old.effects??[]},{...job.options,...old.settings,...(body.settings||{})});
+  if(body.kept!==undefined&&typeof body.kept!=='boolean')throw fail('Invalid keep/discard choice');if(body.title!==undefined&&(typeof body.title!=='string'||body.title.length>100))throw fail('Title must be under 100 characters');
+  const transcript=JSON.parse(fs.readFileSync(path.join(store.folder(job.id),'transcript.json'),'utf8'));
+  const edits={...(old.wordEdits||{}),...(body.wordEdits||{})};if(!body.wordEdits&&body.wordEdits!==undefined)throw fail('Invalid caption edits');
+  for(const [key,text]of Object.entries(edits))if(!/^\d+$/.test(key)||!transcript.words[Number(key)]||typeof text!=='string'||text.length>120)throw fail('Invalid caption word edit');
+  const edited=transcript.words.map((w,i)=>({...w,text:edits[i]??w.text})),main=edited.filter(w=>w.end>start&&w.start<end);
+  if(!main.length)throw fail('Choose a range containing speech');start=Math.max(0,Math.min(start,main[0].start));end=Math.min(job.metadata.duration,Math.max(end,main.at(-1).end));const plays=playing(edited,start,end);if(plays<10||plays>PLAY_MAX)throw fail(`This edit plays for ${Math.round(plays)} seconds after pauses are trimmed; keep it between 10 and ${PLAY_MAX} seconds`);
+  const words=[...main,...edited.filter(w=>parts.some(p=>w.end>p.start&&w.start<p.end))];
+  const options=validateOptions({...job.options,...old.settings,...(body.settings||{})});let clip={...old,start,end,kept:body.kept??old.kept,title:body.title??old.title,titleEdited:body.title!==undefined||old.titleEdited,hookEdited:old.hookEdited||(body.settings?.hookText!==undefined&&body.settings.hookText!==(old.settings?.hookText??old.hook??'')),hook:body.settings?.hookText!==undefined?body.settings.hookText:old.hook,settings:options,wordEdits:edits,words,cuts,parts,effects:moments.effects??old.effects??[],titleOptions:moments.titleOptions??old.titleOptions??[],dirty:old.dirty||['start','end','title','wordEdits','settings','metadata','cuts','parts','effects'].some(k=>Object.hasOwn(body,k))};clip.contextText=options.contextText||clip.contextText||'';if(body.metadata){uploadBody(body.metadata,{privacy:'private',madeForKids:false});clip.metadata={title:body.metadata.title,description:body.metadata.description||'',tags:body.metadata.tags||[],categoryId:String(body.metadata.categoryId||'22'),generatedBy:'owner edited'};}else if(clip.metadata?.generatedBy!=='owner edited'&&(['start','end','title','wordEdits','settings'].some(k=>Object.hasOwn(body,k))||body.kept===undefined))clip=enrichClip(clip,transcript,job);job.clips[index]=clip;job.compilation=null;
+  store.save(job);fs.writeFileSync(path.join(store.folder(job.id),'clips.json'),JSON.stringify(job.clips,null,2));res.json(clip);
+ });
+ // Whole-stream timeline, hand-picked clips and swaps (docs/EDIT-CONTRACT.md).
+ app.get('/api/jobs/:id/timeline',(req,res)=>{const job=get(req),folder=store.folder(job.id);if(!job.host){const host=streamPeople(job,{folder}).host;if(host)store.update(job.id,{host:{name:host.name,short:host.short}});}res.json(jobTimeline(store.get(job.id),folder));});
+ async function momentClip(job,range,base={}){
+  const folder=store.folder(job.id);
+  // Fast-scanned streams only transcribed their likely moments; a range picked elsewhere is transcribed now.
+  await ensureTranscribed(job,folder,range.start,range.end);
+  const transcript=JSON.parse(fs.readFileSync(path.join(folder,'transcript.json'),'utf8')),all=transcript.words||[];let {start,end}=range;
+  const i=all.findIndex(w=>w.end>start),j=all.findLastIndex(w=>w.start<end);if(i<0||j<i||all[i].start>=end)throw fail('Choose a range containing speech');
+  start=Math.max(0,Math.min(start,all[i].start));end=Math.min(job.metadata.duration,Math.max(end,all[j].end));const least=Math.min(20,momentShape({...job.options,...(base.settings||{})})?.min??20);if(end-start<least||end-start>SPAN_MAX)throw fail(`Choose a ${least}–${SPAN_MAX} second moment`);
+  const plays=playedLength(all,{start,end},{...job.options,...(base.settings||{})});if(plays>PLAY_MAX)throw fail(`This moment plays for ${Math.round(plays)} seconds after pauses are trimmed; pick a shorter range (${PLAY_MAX} s at most)`);
+  const words=all.slice(i,j+1),{ratio,peak}=loudness(transcript).at(start,end),scores=categoryScores({cues:cueSums(all),i,j,ratio,peak,opening:words.slice(0,8).map(w=>w.text).join(' '),density:words.length/(end-start)});
+  const category=base.category||['funny','highlight','clippable'].reduce((a,b)=>scores[b]>scores[a]?b:a),look=base.settings||job.clips.find(c=>c.kept)?.settings||{};
+  const clip={id:randomUUID(),start:+start.toFixed(3),end:+end.toFixed(3),title:'',hook:'',score:base.score??Math.round(Math.min(99,40+scores[category]/2)),reasons:base.reasons||['Picked by hand on the stream timeline'],category,peakAt:base.peakAt??+((end-start)*.6).toFixed(2),kept:true,dirty:true,settings:validateOptions({...job.options,...look,hookText:''}),words,cuts:[],parts:[],effects:[],titleOptions:[]};
+  const titled=(await titleClips(job,[clip],transcript,{folder})).clips[0];return {...enrichClip({...clip,...titled},transcript,job),dirty:true};
+ }
+ const saveClips=job=>{job.clips.sort((a,b)=>a.start-b.start);job.compilation=null;store.save(job);fs.writeFileSync(path.join(store.folder(job.id),'clips.json'),JSON.stringify(job.clips,null,2));};
+ app.post('/api/jobs/:id/clips',async(req,res)=>{const job=get(req);editable(job);const {start,end}=req.body||{};if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>job.metadata.duration||end-start<Math.min(20,momentShape(job.options)?.min??20)||end-start>SPAN_MAX)throw fail(`Choose a ${Math.min(20,momentShape(job.options)?.min??20)}–${SPAN_MAX} second range within the source`);if(job.clips.length>=30)throw fail('A project can hold up to 30 clips');
+  const clip=await momentClip(job,{start,end});const fresh=store.get(job.id);editable(fresh);fresh.clips.push(clip);saveClips(fresh);res.status(201).json({clip,job:publicJob(fresh)});});
+ app.post('/api/jobs/:id/clips/:clipId/swap',async(req,res)=>{const job=get(req);editable(job);const old=job.clips.find(c=>c.id===req.params.clipId);if(!old)throw fail('Clip not found',404);
+  const next=bestUnused(jobTimeline(job,store.folder(job.id)).candidates,job.clips);if(!next)throw fail('No unused moment is left that does not overlap your other clips',404);
+  const clip=await momentClip(job,next,{settings:old.settings,score:next.score,category:next.category,peakAt:next.peakAt,reasons:next.reasons});const fresh=store.get(job.id);editable(fresh);const index=fresh.clips.findIndex(c=>c.id===old.id);if(index<0)throw fail('Clip not found',404);
+  fresh.clips[index]={...clip,kept:old.kept};fresh.exports=fresh.exports.filter(e=>e.clipId!==old.id);saveClips(fresh);res.json({clip:fresh.clips.find(c=>c.id===clip.id),replaced:old.id,job:publicJob(fresh)});});
+  // Auto-fix errors for a clip (speech start, length, export)
+  app.post('/api/jobs/:id/clips/:clipId/fix',async(req,res)=>{
+   const job=get(req);editable(job);
+   const index=job.clips.findIndex(c=>c.id===req.params.clipId);
+   if(index<0)throw fail('Clip not found',404);
+   let clip=job.clips[index];
+   const folder=store.folder(job.id);
+   const transcriptFile=path.join(folder,'transcript.json');
+   const transcript=fs.existsSync(transcriptFile)?JSON.parse(fs.readFileSync(transcriptFile,'utf8')):{words:[]};
+   const allWords=transcript.words||[];
+   const edits=clip.wordEdits||{};
+   const edited=allWords.map((w,k)=>({...w,text:edits[k]??w.text}));
+   let words=edited.filter(w=>w.end>clip.start&&w.start<clip.end);
+   if(words.length&&words[0].start-clip.start>1.8){
+     clip.start=Math.max(0,Number((words[0].start-0.25).toFixed(2)));
+     words=edited.filter(w=>w.end>clip.start&&w.start<clip.end);
+   }
+   const curPlayed=playedLength(edited,clip,{...job.options,...clip.settings});
+   if(curPlayed>59||clip.end-clip.start>90){
+     clip=fitPlayed(edited,clip,{...job.options,...clip.settings},58.5);
+     words=edited.filter(w=>w.end>clip.start&&w.start<clip.end);
+   }
+   if(clip.end-clip.start>60&&playedLength(edited,clip,{...job.options,...clip.settings})>59.5){
+     clip.end=Number((clip.start+58.5).toFixed(2));
+     words=edited.filter(w=>w.end>clip.start&&w.start<clip.end);
+   }
+   clip.words=words;
+   clip.dirty=true;
+   clip=enrichClip(clip,transcript,job);
+   job.clips[index]=clip;
+   saveClips(job);
+   queue.enqueue(job.id,'export',[clip.id]);
+   res.status(202).json({clip,job:publicJob(store.get(job.id))});
+  });
+  app.post('/api/jobs/:id/fix',async(req,res)=>{
+   const job=get(req);editable(job);
+   const folder=store.folder(job.id);
+   const transcriptFile=path.join(folder,'transcript.json');
+   const transcript=fs.existsSync(transcriptFile)?JSON.parse(fs.readFileSync(transcriptFile,'utf8')):{words:[]};
+   const allWords=transcript.words||[];
+   const toExport=[];
+   for(let i=0;i<job.clips.length;i++){
+     let clip=job.clips[i];
+     const output=job.exports.find(e=>e.clipId===clip.id);
+     const edits=clip.wordEdits||{};
+     const edited=allWords.map((w,k)=>({...w,text:edits[k]??w.text}));
+     let words=edited.filter(w=>w.end>clip.start&&w.start<clip.end);
+     let changed=false;
+     if(words.length&&words[0].start-clip.start>1.8){
+       clip.start=Math.max(0,Number((words[0].start-0.25).toFixed(2)));
+       words=edited.filter(w=>w.end>clip.start&&w.start<clip.end);
+       changed=true;
+     }
+     const curPlayed=playedLength(edited,clip,{...job.options,...clip.settings});
+     if(curPlayed>59||clip.end-clip.start>90){
+       clip=fitPlayed(edited,clip,{...job.options,...clip.settings},58.5);
+       words=edited.filter(w=>w.end>clip.start&&w.start<clip.end);
+       changed=true;
+     }
+     if(clip.end-clip.start>60&&playedLength(edited,clip,{...job.options,...clip.settings})>59.5){
+       clip.end=Number((clip.start+58.5).toFixed(2));
+       words=edited.filter(w=>w.end>clip.start&&w.start<clip.end);
+       changed=true;
+     }
+     clip.words=words;
+     if(changed||clip.dirty||!output||clip.exportError){
+       clip.dirty=true;
+       job.clips[i]=enrichClip(clip,transcript,job);
+       toExport.push(clip.id);
+     }
+   }
+   if(toExport.length){
+     saveClips(job);
+     queue.enqueue(job.id,'export',toExport);
+   }
+   res.status(202).json(publicJob(store.get(job.id)));
+  });
+ // Music library shared by every project.
+ const music=new MusicLibrary(path.join(store.root,'music-library')),musicLibraryUpload=music.upload();app.locals.music=music;
+ app.get('/api/music',async(req,res)=>res.json(await music.list()));
+ app.get('/api/music/:name',(req,res)=>{const file=music.file(req.params.name);if(!file)throw fail('Track not found',404);res.sendFile(file,{dotfiles:'allow'});});
+ app.post('/api/music',musicLibraryUpload.single('music'),async(req,res)=>{if(!req.file)throw fail('Choose a local music file');res.status(201).json(await music.accept(req.file));});
+ // Facecam layout: find the cam box for a clip now (the editor shows it before the first export). Uses the editor's trim when given.
+ app.post('/api/jobs/:id/clips/:clipId/facecam',async(req,res)=>{const job=get(req);const clip=job.clips.find(c=>c.id===req.params.clipId);if(!clip)throw fail('Clip not found',404);if(!job.sourcePath)throw fail('This project has no source video yet',409);
+  const n=v=>typeof v==='number'&&Number.isFinite(v)?v:null,start=n(req.body?.start)??clip.start,end=n(req.body?.end)??clip.end,duration=job.metadata?.duration||Infinity;
+  if(start<0||end<=start||end>duration+1||end-start>600)throw fail('Choose a range inside the video, up to 10 minutes',400);
+  const found=await clipFacecam(job,store.folder(job.id),{...clip,start,end});res.json({facecam:{found:!!found.found,box:found.box||null,full:!!found.full}});});
+ app.get('/api/jobs/:id/clips/:clipId/framing',(req,res)=>{const job=get(req);if(!job.clips.some(c=>c.id===req.params.clipId))throw fail('Clip not found',404);const clips=path.join(store.folder(job.id),'clips'),read=name=>{try{return JSON.parse(fs.readFileSync(path.join(clips,`${req.params.clipId}.${name}.json`),'utf8'));}catch{return null;}};const d=read('faces')||{},cam=read('facecam'),zooms=read('zooms');res.json({samples:Array.isArray(d.samples)?d.samples:[],detectedSamples:d.detectedSamples||0,facecam:cam?{found:!!cam.found,box:cam.box||null,full:!!cam.full,face:Array.isArray(cam.face)?cam.face:null}:null,camZooms:Array.isArray(zooms?.cam)?zooms.cam:[]});});
+ app.post('/api/jobs/:id/export',(req,res)=>{const job=get(req);editable(job);const ids=req.body.clipIds||job.clips.filter(c=>c.kept).map(c=>c.id);if(!Array.isArray(ids)||!ids.length||ids.length>12||new Set(ids).size!==ids.length||ids.some(id=>!job.clips.some(c=>c.id===id)))throw fail('Choose one or more existing clips');if(req.body.settings){job.compilation=null;const options=validateOptions({...job.options,...req.body.settings});for(const clip of job.clips)if(ids.includes(clip.id)){clip.settings=options;clip.dirty=true;}store.save(job);}queue.enqueue(job.id,'export',ids);res.status(202).json(publicJob(store.get(job.id)));});
+ app.get('/api/jobs/:id/export/:clipId',(req,res)=>{const job=get(req);const output=job.exports.find(e=>e.clipId===req.params.clipId);if(!output)throw fail('Export is not ready',404);if(req.query.download==='1'&&job.clips.find(c=>c.id===output.clipId)?.dirty)throw fail('Export the saved edits before downloading',409);const type=req.query.type||'mp4';if(!['mp4','srt','txt','json','jpg'].includes(type))throw fail('Unsupported download type');const file=path.join(store.folder(job.id),'exports',`${output.clipId}.${type}`);if(!fs.existsSync(file))throw fail('Export file is missing',404);res.set('Cache-Control','no-store');if(req.query.download==='1')res.download(file,`${job.clips.find(c=>c.id===output.clipId)?.title||'clip'}.${type}`,FILES);else res.sendFile(file,FILES);});
+ app.get('/api/jobs/:id/download',(req,res)=>{const job=get(req);const wanted=String(req.query.clips||'').split(',').filter(Boolean);const selected=job.exports.filter(e=>!wanted.length||wanted.includes(e.clipId));if(!selected.length)throw fail('No exports are ready');if(selected.some(e=>job.clips.find(c=>c.id===e.clipId)?.dirty))throw fail('Export the saved edits before downloading',409);res.attachment('shotframe-exports.zip');const archive=archiver('zip',{zlib:{level:1}});archive.on('error',e=>res.destroy(e));archive.pipe(res);for(const [i,e]of selected.entries()){const clip=job.clips.find(c=>c.id===e.clipId);const name=String(clip?.title||'clip').replace(/[^\p{L}\p{N} -]/gu,'').trim().slice(0,70)||'clip';for(const ext of ['mp4','srt','txt','json','jpg']){const file=path.join(store.folder(job.id),'exports',`${e.clipId}.${ext}`);if(fs.existsSync(file))archive.file(file,{name:`${i+1}-${name}.${ext}`});}}archive.finalize();});
+ registerSoundRoutes(app);registerPublishRoutes(app,{store,posting,youtube,writeMetadata});
+ registerStudioEngineRoutes(app,{store,posting,cacheRoot});
+ const dist=path.join(ROOT,'web/dist');
+ app.get('/manifest.webmanifest',(req,res,next)=>{const mf=path.join(dist,'manifest.webmanifest');if(!fs.existsSync(mf))return next();res.setHeader('Content-Type','application/manifest+json; charset=utf-8');res.sendFile(mf,FILES);});
+ app.use('/assets',express.static(path.join(dist,'assets'),{maxAge:'1y',immutable:true}));
+ app.use(express.static(dist,{maxAge:'1h'}));
+ app.use((req,res,next)=>{
+  if(req.method!=='GET'||req.path.startsWith('/api')||req.path.startsWith('/studio-engine'))return next();
+  const file=path.join(dist,'index.html');
+  if(fs.existsSync(file)){res.setHeader('Cache-Control','no-cache');return res.sendFile(file,FILES);}
+  next();
+ });
+ app.get('/',(req,res)=>{
+  const file=path.join(dist,'index.html');
+  if(fs.existsSync(file))res.sendFile(file,FILES);
+  else res.type('html').send('<h1>ShotFrame API is running</h1><p>Build the web app with npm run build.</p>');
+ });
+ app.use((error,req,res,next)=>{if(req.uploadJob)try{store.update(req.uploadJob.id,{status:'failed',stage:'error',message:error.message});}catch{}const status=error.code==='LIMIT_FILE_SIZE'?413:error.status||(/not found|missing/i.test(error.message)?404:400);res.status(status).json({error:error.code==='LIMIT_FILE_SIZE'?'The upload limit is 4 GB':error.message});});return app;
+}
