@@ -1,62 +1,65 @@
 # ShotFrame
 
-Turn a long stream, a podcast or any recording into captioned, edited Shorts (9:16) or regular videos (16:9), on your own computer.
+Turn a long stream, a podcast, or any recording into captioned, edited vertical clips (`9:16`) or landscape videos (`16:9`) on your own computer—via the web workspace or the native Windows Desktop App (`ShotFrame.exe`).
 
-Paste a public YouTube, Twitch, Kick, TikTok, Instagram or Facebook link (a past broadcast, a clip/reel, or a YouTube or Twitch stream that is still live) or drop in a video file. ShotFrame transcribes it locally, finds the best moments, edits each one with the template you choose, and exports ready-to-post MP4s. If you want, it also writes titles with AI and schedules the uploads to your YouTube channel.
+Paste a public YouTube, Twitch, Kick, TikTok, Instagram, or Facebook link (VODs, clips/reels, or active YouTube/Twitch live streams) or drop a local video file. ShotFrame transcribes audio locally, detects peak moments, applies edit templates or full multi-track Studio NLE edits, and exports ready-to-post MP4s with optional AI titles and automated scheduling.
 
-## See it in action
+## Interface Overview
 
-All three clips were made by ShotFrame from one 12-minute film, *Tears of Steel* (credited below). The app transcribed it, found the moments and edited them; only the on-screen hook text was typed by hand. Click a preview to watch the full MP4 with sound.
+| Clip Generator | Studio Editor & Live Captions |
+| :---: | :---: |
+| ![ShotFrame Clip Generator workspace with top navigation, link/drop import, and quick style chips](docs/media/clip-generator.png) | ![ShotFrame Studio Editor multi-track timeline, Program monitor, and Caption Template & Timeline drawer](docs/media/studio-editor.png) |
+| **Clip Generator:** Paste a URL or drop a file, pick presets (`Split Screen`, `Dynamic Captions`, `Editorial Narrative`), and extract clips. | **Studio Editor:** Edit timelines on multi-track video/audio/caption tracks (`V1`/`V2`/`C1`/`A1`), tweak live SRT cues, and export MP4s. |
+
+| Posting Calendar | Automations |
+| :---: | :---: |
+| ![ShotFrame Posting Calendar with platform destination selectors and release queue](docs/media/posting-calendar.png) | ![ShotFrame Automations workflow builder with platform API parameter panels](docs/media/automations.png) |
+| **Posting Calendar:** Prepare clips for YouTube, TikTok, Instagram, or Facebook, generate thumbnails, schedule releases, and track upload history. | **Automations:** Watch channels or VODs and configure platform-specific workflow parameters (`YouTube`, `TikTok`, `Instagram`, `Facebook`). |
+
+<p align="center">
+  <img src="docs/media/updates-and-app.png" alt="ShotFrame Workspace & Export Settings showing Updates & App live Git updater and desktop launcher" width="760" />
+</p>
+
+<p align="center">
+  <strong>Settings &rarr; Updates &amp; App:</strong> Check or apply Git updates on the fly, toggle background auto-updates, link your Git workspace, and install Windows shortcuts.
+</p>
+
+### Video Demos
+
+Three sample clips rendered by ShotFrame from *Tears of Steel* (CC BY 3.0, credited below), click a preview to watch the full MP4 with sound:
 
 | Skull Ending *(meme edit)* | Meme Reveal *(meme edit)* | Context Hit *(standard)* |
 | :---: | :---: | :---: |
 | [![Skull Ending example](docs/media/preview-skull-ending.gif)](docs/media/example-skull-ending.mp4) | [![Meme Reveal example](docs/media/preview-meme-reveal.gif)](docs/media/example-meme-reveal.mp4) | [![Context Hit example](docs/media/preview-context-hit.gif)](docs/media/example-context-hit.mp4) |
-| Ends on the punchline, then a smear into a held frame with a warm glow, flames, an animated skull and an 808 beat | The frame freezes in silence, then the reveal lands with a flash and a boom; green and red tints on the shouted lines | A hook title, then the setup and the payoff, with word-by-word captions |
-
-### Screenshots
-
-| | |
-| :---: | :---: |
-| ![New project: paste a link or drop a file, pick an edit style](docs/media/new-project.jpg) | ![Finished project: edited clips ready to post](docs/media/project-clips.jpg) |
-| **New project:** your video, an edit style, how many moments | **Your clips:** edited and ready, with the whole-stream timeline above |
-| ![Clip editor: live preview and word-level transcript](docs/media/clip-editor.jpg) | ![Templates: choose a different edit for any clip](docs/media/templates.jpg) |
-| **Clip editor:** trim and cut on words, fix captions | **Style & hook:** switch templates, fonts, colours and motion |
-
-![Posting calendar: drafts, scheduling and private uploads](docs/media/posting-calendar.jpg)
-
-**Posting calendar:** edit titles and descriptions, schedule, and upload privately to YouTube.
-
-## What it does
-
-- **Runs locally.** Transcription (Whisper), editing and rendering (FFmpeg) all happen on your machine. No account and no API key are required.
-- **Finds moments for you.** Laughs, hype words, "clip that", loud reactions, busy on-screen action and (for Twitch) live chat going wild rank every part of the stream. Each pick gets the setup it needs before the payoff, and silent action like a chase is kept instead of trimmed as a pause.
-- **17 edit templates**, including facecam layouts for streams (Cam Split, Glow Card) and two meme edits (Meme Reveal and Skull Ending) built from frame-by-frame measurements of viral Shorts.
-- **Optional AI.** A free Gemini or Groq key adds AI titles, descriptions and tags, and lets the AI choose the best moments from the picker's candidates.
-- **Edit everything.** Trim on words, fix captions, cut out the middle, add zooms, freezes, replays, sounds and labels.
-- **Checks every export.** Too quiet, clipping sound, black or frozen picture, or blurry footage get a warning on the clip before you post.
-- **Post it.** A posting calendar with YouTube uploads and scheduling, and optional **auto-post**: when a project finishes, the best clips upload right away and the rest are spread over the next days.
-- **Learns from your channel.** Once you have a few uploads, ShotFrame reads their view counts and favours the kinds of moments your channel does best with.
+| Ends on the punchline, then freezes with glow, flames, animated skull, and an 808 hit | Freezes in silence, then hits the reveal with flash tints and boom SFX | Hook title card followed by setup, payoff, and word-level captions |
 
 ---
 
-## 1. Install the requirements
+## Core Capabilities
 
-You need four programs. Install them once, and make sure each one is on your `PATH`.
+- **Runs locally on your machine.** Speech transcription (`faster-whisper`), clip cutting, and rendering (`ffmpeg`) run locally with zero cloud rendering fees or mandatory API keys.
+- **Multi-surface dark/light UI.** Unified top bar switching cleanly between **Clip Generator**, **Studio Editor**, **Posting Calendar**, **Automations**, **Projects**, **Modules**, and **Workspace & Export Settings** (`dark` and `light` themes).
+- **17 clip presets + facecam layouts.** Standard styles, word-punch presets, facecam split-screen (`Cam Split`, `Glow Card`), and meme edits (`Meme Reveal`, `Skull Ending`), customizable per clip or across an entire project.
+- **Integrated Studio NLE (`Studio Editor`).** Open any project or clip in a built-in multi-track WASM editor with interactive `Caption Template & Timeline` styling, cue editing, `.sfproj` project saving, and direct MP4 export.
+- **Automations & Posting Calendar.** Prepare platform-specific workflows (`YouTube`, `TikTok`, `Instagram`, `Facebook`), generate 16:9 YouTube thumbnails automatically, deduplicate uploads, schedule releases, and learn from channel performance.
+- **Native Desktop App & Live Git Updater.** Run as a standalone Electron desktop application (`ShotFrame.exe`), link any local Git workspace, and pull updates or rebuild the UI on the fly from **Settings &rarr; Updates & App**.
 
-ShotFrame is developed and tested on Windows 11; macOS and Linux should work but are less tested. No graphics card is needed. Plan for about 10 GB of free disk space.
+---
 
-| Program | Version | Where to get it |
+## 1. Prerequisites
+
+Install these tools once and ensure each is available on your `PATH`:
+
+ShotFrame is developed and tested on Windows 11 (macOS and Linux should work cleanly for Node/Python/FFmpeg workflows). No GPU is required; allow ~10 GB free disk space for models, sources, and exports.
+
+| Program | Version | Source |
 | --- | --- | --- |
-| Node.js | 24 LTS | <https://nodejs.org/> |
+| Node.js | 24 LTS (20.19+) | <https://nodejs.org/> |
 | Python | 3.12 (or [uv](https://docs.astral.sh/uv/getting-started/installation/)) | <https://www.python.org/downloads/> |
-| FFmpeg and ffprobe | A **full** build with the `libass` subtitle filter | <https://ffmpeg.org/download.html> (on Windows, the "full" build from gyan.dev works) |
-| Git | Any | <https://git-scm.com/downloads> |
+| FFmpeg & ffprobe | Full build with `libass` subtitle filter | <https://ffmpeg.org/download.html> (`Gyan.FFmpeg` on Windows) |
+| Git | Any modern release | <https://git-scm.com/downloads> |
 
-FFmpeg must be a **full** build: the captions are drawn with its `libass` subtitle filter, and cut-down builds leave it out.
-
-### Windows 11
-
-Open **PowerShell** and run these four commands. `winget` comes with Windows 11.
+### Windows 11 quick install
 
 ```powershell
 winget install OpenJS.NodeJS.LTS
@@ -65,214 +68,113 @@ winget install Gyan.FFmpeg
 winget install Git.Git
 ```
 
-**Close PowerShell and open a new window** so it finds the new programs.
-
-Without winget, use the installers instead:
-
-- **Node.js:** the LTS installer from <https://nodejs.org/>.
-- **Python 3.12:** the installer from <https://www.python.org/downloads/>. On its first screen, tick **Add python.exe to PATH**.
-- **FFmpeg:** download `ffmpeg-release-full.7z` from <https://www.gyan.dev/ffmpeg/builds/>. Unzip it somewhere permanent, such as `C:\ffmpeg`, then add its `bin` folder to your `PATH`:
-  1. Open *Start*, search for **Edit environment variables for your account**, and open it.
-  2. Choose *Path*, then *Edit*, then *New*.
-  3. Enter `C:\ffmpeg\bin` and click *OK*.
-- **Git:** the installer from <https://git-scm.com/downloads>.
-
-### macOS
-
-Install [Homebrew](https://brew.sh/) if you don't have it, then run:
-
-```bash
-brew install node ffmpeg git uv
-```
-
-Homebrew's own Python can be newer than the transcriber supports. With `uv` installed, `npm run setup` downloads Python 3.12 into the project instead.
-
-### Linux (Ubuntu or Debian)
-
-```bash
-sudo apt update
-sudo apt install -y python3 python3-venv ffmpeg git curl
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt install -y nodejs
-```
-
-Ubuntu 24.04 comes with Python 3.12. On older releases, install uv (below) and setup will use it instead. Without uv, if `npm run setup` can't find Python, run it as `PYTHON=python3 npm run setup`.
-
-### Optional: uv
-
-[uv](https://docs.astral.sh/uv/getting-started/installation/) can stand in for a separate Python install. When `uv` is installed, `npm run setup` uses it, and uv downloads Python 3.12 into the project for you.
-
-- **Windows:** `winget install astral-sh.uv`
-- **macOS and Linux:** `curl -LsSf https://astral.sh/uv/install.sh | sh`
-
-### Check everything
-
-In a new terminal (PowerShell on Windows), run:
+Open a fresh PowerShell window afterward and verify `libass` is present:
 
 ```powershell
-node --version      # v24.x (v20.19 or newer works)
-python --version    # 3.12.x (3.11 to 3.13 work; macOS/Linux: python3 --version)
-ffmpeg -version
-ffprobe -version
-git --version
+node --version
+python --version
+ffmpeg -hide_banner -filters | findstr " ass "
 ```
 
-To check that your FFmpeg has `libass`:
+*(On macOS: `brew install node ffmpeg git uv`; on Ubuntu/Debian: `sudo apt install -y python3 python3-venv ffmpeg git curl` plus Node 24 LTS.)*
 
-- **Windows:** `ffmpeg -hide_banner -filters | findstr " ass "`
-- **macOS and Linux:** `ffmpeg -hide_banner -filters | grep " ass "`
+---
 
-The check should print a line containing `ass`. If it prints nothing, your FFmpeg is a cut-down build. Install the full build as described above.
-
-### What setup installs for you
-
-You don't install any of these by hand:
-
-- **Python packages:** `npm run setup` installs [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (transcription) and [yt-dlp](https://github.com/yt-dlp/yt-dlp) (YouTube, Twitch, Kick, TikTok, Instagram and Facebook downloads) into `.venv` inside the project.
-- **Face-follow model:** `npm run setup:faces` installs it (optional).
-- **Whisper models:** they download the first time you transcribe.
-
-None of these need a GPU, and yt-dlp uses your Node.js for YouTube, so you don't need anything else.
-
-> Use a drive with free space: Whisper models, downloads and renders can take several GB. ShotFrame keeps all of its caches, models, uploads and temporary files **inside the project folder**.
-
-## 2. Download and set up
+## 2. Clone and Setup
 
 ```powershell
 git clone https://github.com/shoptme45/ShotFrame.git
 cd ShotFrame
 npm ci --cache .cache/npm
-npm run setup          # creates .venv and installs the Python workers (faster-whisper, yt-dlp)
-npm run setup:faces    # optional: face-follow framing model
-npm run build          # builds the web app
+npm run setup          # creates .venv and installs faster-whisper + yt-dlp workers
+npm run setup:studio   # sets up the Studio Editor WASM engine
+npm run setup:faces    # optional: downloads face-tracking model
+npm run build          # type-checks and builds web/dist
 ```
 
-`npm run setup` checks that FFmpeg has `libass`. If it says FFmpeg needs the libass filter, install a full FFmpeg build and run it again.
-## 3. Start the app
+All caches, Whisper models, uploads, and working projects remain self-contained inside the workspace (`work/` and `.cache/`) unless configured otherwise.
+
+---
+
+## 3. Running ShotFrame
+
+### Desktop App (`.exe`) or Supervised Window
 
 ```powershell
-npm start              # starts web server on http://localhost:5173
-npm run app            # launches the ShotFrame desktop application
+npm run app              # launches the ShotFrame Electron desktop window
+npm run desktop:install  # creates Desktop & Start Menu shortcuts pointing to ShotFrame
+npm run desktop:build    # builds ShotFrame.exe, Setup installer, and Portable .exe into dist-desktop/
 ```
 
-Open **<http://localhost:5173>** in your browser, or run the standalone ShotFrame desktop window. Leave the terminal open if running `npm start`; press `Ctrl+C` to stop it.
+Inside the packaged desktop app (`ShotFrame.exe`), open **Settings &rarr; Updates & App** (or **File &rarr; Link Git Workspace Folder…**) to attach the app to your local ShotFrame Git clone so **Check for Updates** and **Update Now** pull commits and reload automatically.
 
-The first transcription downloads the Whisper model you picked (the `small.en` default is about 0.5 GB). On a CPU, transcribing an hour of video takes several minutes or more.
+### Browser / Server Mode
 
-## 4. Make your first clips
+```powershell
+npm start                # starts local server on http://localhost:5173
+```
 
-1. **Your video.** Paste a public YouTube video or live stream, a Twitch VOD, clip or live channel, a Kick VOD or clip, a TikTok video/clip, an Instagram reel/video, or a Facebook video/reel, or drop an MP4, MOV, MKV, WebM or M4V file (up to 4 GB). Streams longer than 90 minutes (up to 30 hours) download as a light 360p copy for finding moments; each finished clip is then rendered from a 1080p download of just that part of the stream. A Twitch, Kick, TikTok, Instagram or Facebook clip/reel link becomes one edited clip. **Live streams:** paste a YouTube live link or a Twitch channel that is live, and everything streamed so far is imported (an 11-hour stream takes about 8 minutes at 360p); clips render from 1080p fetched straight from the live stream. Paste again later for the newer part. Kick only shares the last few seconds while live, so paste a Kick stream once it has ended. A Twitch channel must save past broadcasts. Streams over 2 hours get a **fast scan**: a quick draft of the whole stream finds the likely moments, and only those (about a fifth of the stream) are transcribed properly. Add a moment anywhere on the timeline and that part is transcribed on the spot. Choose *Full transcript* under *Long streams* if you want every word. You can add a line of context, for example *"A costume challenge at a Halloween party"*.
-2. **Edit style.** Choose **Meme edit** or **Standard clips**, then pick a template. Each card plays a preview.
-3. **Moments.** Choose how many clips you want (or *Auto*, about one per 11 minutes of video). Then press the start button.
+---
 
-ShotFrame downloads (or uploads), transcribes, finds the moments and edits every one. When it's done, each clip is ready to download or post. Open any clip to change it:
+## 4. Workflow Guide
 
-- Click transcript words to set the start and end, or to fix a caption.
-- Change the template, font, caption position, colours, motion and hook text in **Templates & style**.
-- Add effects on the timeline: zoom, shake, flash, freeze, replay, sound, pop text and *ACTION* labels.
-- Swap a clip for the next-best moment, or pick a range yourself on the stream timeline.
-- Export again after any change, then download the MP4 (with SRT captions and a title file), or all clips as a ZIP.
+1. **Clip Generator:** Paste a YouTube, Twitch, Kick, TikTok, Instagram, or Facebook link (or drop an `.mp4`, `.mov`, `.mkv`, `.webm`, or `.m4v` up to 4 GB). Pick quick presets (`Split Screen`, `Dynamic Captions`, `Editorial Narrative`) or expand template/moment controls, then click **Find Moments & Start Clipping**.
+2. **Review & Quick Edit / Studio Editor:** Open generated clips to trim on words, edit transcripts, switch templates, or send directly into **Studio Editor** for multi-track timeline edits and live caption cue styling.
+3. **Posting Calendar & Automations:** Configure platform destinations (`YouTube`, `TikTok`, `Instagram`, `Facebook`), generate thumbnails, manage scheduled release queues, and connect YouTube OAuth via **Automations** for automatic upload and performance tracking.
+4. **Live Updates:** Open **Settings &rarr; Updates & App** to pull new commits from `main`, trigger incremental dependency/UI rebuilds, or enable automatic idle updates.
+
+---
 
 ## Templates
 
-| Template | Best for |
+| Template | Best For |
 | --- | --- |
-| Context Hit | Who / what / payoff, with a context line |
-| Word Punch | Actions and quick reactions |
-| White Editorial | A headline over wide footage |
-| Reaction Context | Set-up, reaction, result |
-| Ranked Moments | A real 2–5 clip countdown |
-| Boxed Word | IRL chaos |
+| Context Hit | Who / what / payoff with a context headline |
+| Word Punch | Fast reactions and kinetic captions |
+| White Editorial | Headline banner over wide footage |
+| Reaction Context | Setup, reaction, result |
+| Ranked Moments | Multi-clip countdowns (2–5 clips) |
+| Boxed Word | Highlighted IRL moments |
 | Yellow Box Reveal | Suspense reveals |
-| Facecam Word | Calls and reactions |
-| Rainbow Hype | Challenges and battles |
-| Rainbow Rapid | Fast reactions |
-| Neon Phrase | Story setups |
-| Lowercase Rage | Rage and meme edits |
-| Letterbox Raw | Long story clips |
-| Cam Split | Streams with a facecam: the facecam on top, gameplay below, found automatically, with zooms on big reactions |
-| Glow Card | Streams with a facecam: the webcam in a rounded, glowing card over the gameplay |
-| **Meme Reveal** *(meme edit)* | 11–24 s clips: the frame freezes in silence, then the reveal lands with a flash and a boom. Green and red tints on yes and no, and *ACTION* labels. |
-| **Skull Ending** *(meme edit)* | 12–25 s clips that end on the punchline, then freeze with a smear, a warm glow, flames, an animated skull and a slow 808 beat. |
+| Facecam Word | Stream calls and reactions |
+| Rainbow Hype / Rapid | Challenges, battles, rapid cuts |
+| Neon Phrase / Lowercase Rage | Story setups or intense edits |
+| Letterbox Raw | Longer story clips |
+| Cam Split | Streams with auto-detected facecam split top/bottom + reaction zoom |
+| Glow Card | Streams with rounded glowing facecam card over gameplay |
+| **Meme Reveal** *(meme edit)* | Freeze in silence before a flash reveal with green/red tints and *ACTION* labels |
+| **Skull Ending** *(meme edit)* | Freeze on the punchline with smear glow, flames, skull overlay, and 808 hit |
 
-Meme templates pick their own kind of moment (short, with the payoff where the format needs it). With an AI key set, the AI chooses the best moments from the local picker's candidates (up to 30 for meme edits, 18 for the others). Without one, the local picker chooses.
+---
 
-Templates are starting points. Every setting can be changed per clip, and **Apply to kept** restyles a whole project at once.
+## Optional AI & YouTube Setup
 
-## Optional: AI titles and smarter picks
+Copy `.env.example` to `.env` and set any optional keys (`GEMINI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `METADATA_AI`, `YOUTUBE_REGION`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`). Secrets in `.env` and OAuth credentials in `.cache/` stay strictly local and gitignored.
 
-Copy the example settings file and add **one** key (free options are listed first):
+For YouTube uploads:
+1. Enable **YouTube Data API v3** in [Google Cloud Console](https://console.cloud.google.com/) and create a **Desktop app** OAuth client JSON under `.cache/`.
+2. Open **Automations &rarr; YouTube**, load your credentials, and click **Connect YouTube**.
+3. Open **Posting Calendar** to upload drafts, schedule releases, or configure auto-post rules. See [docs/AUTOMATION.md](docs/AUTOMATION.md) for automation scripts and API parameters.
 
-```powershell
-copy .env.example .env      # macOS/Linux: cp .env.example .env
-```
+---
 
-| Setting in `.env` | What it does | Cost |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | AI titles, descriptions and tags, plus AI moment picking | Free tier: <https://aistudio.google.com/app/apikey> |
-| `GROQ_API_KEY` | Same features, used as a backup if Gemini is busy | Free tier: <https://console.groq.com/keys> |
-| `ANTHROPIC_API_KEY` | Same features with Claude, plus the optional Claude clip picker | Paid |
-| `OPENAI_API_KEY` | Optional OpenAI clip picker | Paid |
-| `METADATA_AI` | Leave blank to use the first key that's set, or force `gemini`, `groq` or `claude` | |
-| `YOUTUBE_REGION` | Two-letter country for the trending chart used as title-style context | |
-
-Restart the app after editing `.env`. AI features send transcript text to the provider you chose. Your keys stay in `.env` on your computer, and `.env` is never committed. Always review AI titles for names and facts before posting.
-
-## Optional: posting to YouTube
-
-1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable **YouTube Data API v3**.
-2. Set up the OAuth consent screen and add your Google account as a **test user**.
-3. Create an **OAuth client ID** of type **Desktop app** and save its JSON inside this project's `.cache/` folder (it is ignored by Git).
-4. In ShotFrame, open **Automation**, load that JSON and click **Connect YouTube** (the browser asks for your consent once).
-5. Open **Posting calendar**, add edited clips (or any finished MP4), edit the title, description and tags, and save drafts.
-6. Select drafts and press **Upload selected**. Uploads are **private by default**. A scheduled post uploads now and YouTube publishes it at the time you set. New Google Cloud projects may be limited to private uploads until Google audits them.
-7. Optional: in **Posting calendar → Auto-post**, turn on auto-posting. When a project finishes, its best clean clips (kept, exported, no warnings) upload as public right away (2 by default) and up to 9 more are scheduled at your daily release times, using titles built from the on-screen hook with an emoji and hashtags. Each project auto-posts once, and nothing already uploaded is uploaded again. YouTube allows about 6 uploads a day by default, so keep the numbers near that.
-
-**Learning from your channel.** With YouTube connected, ShotFrame reads the view counts of the clips it uploaded (twice a day; turn it off with `LESSONS_AUTO=0` in `.env`). After four or more uploads that are at least three days old, the picker favours the kinds of moments that did better on your channel, and says so on the clip (for example "Your channel: loud reactions get 40% more views").
-
-**Automatic thumbnails.** When you add a regular (horizontal) video to the posting calendar, ShotFrame makes a 1280×720 thumbnail from the clip's project: the streamer's biggest reaction cut out with a white outline over a bright gameplay frame, two to four big words from the clip title (or your own), the game name, and an optional LIVE badge. Change the words or make it again from the post's thumbnail panel. YouTube does not let apps set a Shorts thumbnail, so for Shorts the panel makes an image to download and set in the YouTube app. The official game logo is never used; the game name is drawn in ShotFrame's own lettering. Run `npm run setup:faces` once to download the face models.
-
-An upload log stops the same file from being uploaded twice, unless you choose **Upload anyway**. Scheduled times currently use UTC+8. See [docs/AUTOMATION.md](docs/AUTOMATION.md) for live-stream capture, repeatable automation scripts and their limits.
-
-## Command line
+## Command Line & Development
 
 ```powershell
-npm run clip -- "path\to\recording.mp4" --model small.en --count 3   # clip a file without the browser
-npm run automate -- docs/automation/example-script.json --watch      # run a saved automation (app must be running)
-npm run setup:references                                             # optional: cache the public reference Shorts for side-by-side comparison
+npm run dev            # Vite dev server + API server with reload
+npm run desktop:build  # Build Windows ShotFrame.exe, Setup installer, and Portable executable
+npm run lint           # Syntax-check all server, script, test, and Electron JS modules
+npm run build          # TypeScript check + Vite production bundle
+npm test               # Run Node test suite (tests/*.test.mjs)
+npm run clip -- "path\to\video.mp4" --model small.en --count 3
+npm run automate -- docs/automation/example-script.json --watch
+.venv\Scripts\python -m unittest discover -s workers -p "test_*.py"
 ```
 
-## Troubleshooting
+Repository layout: `electron/` (desktop shell, preload, runtime, splash), `server/` (Express API, pipeline, FFmpeg renderer, live Git updater, Studio bridge), `web/` (React + TypeScript UI), `workers/` (Python transcription and face tracking), `presets/` (edit and caption presets), `assets/` (icons, fonts, SFX), `scripts/` (setup, desktop builder/shortcuts, demos), and `site/` (static landing page). See [docs/EDIT-CONTRACT.md](docs/EDIT-CONTRACT.md) for the edit model contract.
 
-- **"node", "python", "ffmpeg" or "git" is not recognized.** Close the terminal and open a new one after installing. If it still fails, the program's folder isn't on your `PATH`: reinstall it, and for Python tick *Add python.exe to PATH*. On Windows, `python` can also open the Microsoft Store instead. Turn that off under *Settings > Apps > Advanced app settings > App execution aliases*.
-- **Setup fails installing faster-whisper.** Your Python is probably too new (3.14 or later). Install Python 3.12, or install uv, then delete the `.venv` folder and run `npm run setup` again.
-- **Captions don't render, or setup complains about libass.** Install a full FFmpeg build and make sure it's first on your `PATH`.
-- **A YouTube, Twitch, Kick, TikTok, Instagram or Facebook link fails.** These sites change often. Run `npm run setup` to update yt-dlp, or download the video and drop the file in instead. Private, members-only, subscriber-only and DRM videos aren't supported. For a Kick stream, wait until it has ended.
-- **A clip has a "Blurry" warning.** For long or live streams each clip is rendered from a 1080p download of its part. If the platform only offered a low quality, or that download failed, the clip is made from the light copy and marked. Render it again later to retry; auto-post skips these clips.
-- **Twitch live chat.** When you import a Twitch channel that is live, ShotFrame reads its public chat (anonymously, text only, no usernames) and uses chat spikes to find moments when you paste the link again later.
-- **Twitch: favour what viewers clipped.** Add your own free Twitch app's `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` to `.env` (see `.env.example`). For Twitch VODs, ShotFrame then reads the clips viewers made of the broadcast and ranks those moments higher; each such clip says "Viewers clipped this" with the view count.
-- **Face follow falls back to center.** Run `npm run setup:faces`. Dark scenes, side profiles and fast motion can still fall back to center.
-- **Port 5173 is in use.** Set `PORT=5180` (or another free port) in `.env`.
-- **Disk space.** Each project lives in `work/<project id>/`. Stop the app before deleting a project folder.
-- **Picks need review.** Automatic picks and Whisper text are suggestions; this isn't a views predictor. Only edit footage and music you have permission to use.
-
-## Development
-
-```powershell
-npm run dev       # Vite on 5173, API on 5174, with reload
-npm test          # unit tests (node --test)
-npm run lint      # syntax checks for every JavaScript module
-npm run build     # type check and production bundle
-.venv\Scripts\python -m unittest discover -s workers -p "test_*.py"   # macOS/Linux: .venv/bin/python
-node scripts/make-sfx.mjs   # rebuild the original synthesized meme sounds
-```
-
-Layout: `server/` (Express API, pipeline, renderer), `web/` (React app), `workers/` (Python transcription and face tracking), `presets/` (templates and caption styles), `assets/` (fonts and sounds) and `site/` (static landing page). The edit data model is documented in [docs/EDIT-CONTRACT.md](docs/EDIT-CONTRACT.md).
-
-Contributions are welcome. Good starting points: moment selection quality, more languages, accessible transcript editing and CPU performance.
+---
 
 ## License
 
-MIT for the original project code; see [LICENSE](LICENSE). Fonts, sounds, dependencies and external programs keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The meme sounds and the skull artwork are original and generated in code.
-
-The example clips and screenshots use footage from **Tears of Steel**, (CC) Blender Foundation | [mango.blender.org](https://mango.blender.org), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The clips are short excerpts cropped to 9:16, with captions, titles and effects added by ShotFrame. No other third-party video, music or branding is included.
+MIT License for original project code ([LICENSE](LICENSE)). Third-party fonts, SFX, dependencies, and Studio engine components keep their respective licenses ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Example media in `docs/media/` includes short *Tears of Steel* excerpts, (CC) Blender Foundation | [mango.blender.org](https://mango.blender.org), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
