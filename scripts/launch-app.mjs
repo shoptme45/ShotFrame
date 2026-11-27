@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { CACHE, ROOT, localEnv } from '../server/config.mjs';
-import { ensureAppIcons, findDesktopBrowser } from './install-desktop-app.mjs';
+import { ensureAppIcons, findDesktopBrowser, findElectronApp } from './install-desktop-app.mjs';
 
 const RESTART_EXIT_CODE = 75;
 const port = Number(process.env.PORT) || 5173;
@@ -149,6 +149,26 @@ async function main() {
 
   await ensureAppIcons(ROOT).catch(() => {});
   buildMissingDist();
+
+  const browserOnly = process.argv.includes('--browser');
+  const electronApp = browserOnly ? null : findElectronApp(ROOT);
+  if (electronApp) {
+    const args =
+      electronApp.kind === 'packaged'
+        ? [`--workspace=${ROOT}`]
+        : [ROOT];
+    logStream.write(`Launching native Electron desktop (${electronApp.kind}): ${electronApp.exe}\n`);
+    const appProc = spawn(electronApp.exe, args, {
+      cwd: ROOT,
+      env: localEnv(),
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false,
+    });
+    appProc.unref();
+    logStream.end();
+    return;
+  }
 
   const alreadyUp = await isHealthy();
   const supervisor = alreadyUp ? null : startSupervisedServer(logStream);

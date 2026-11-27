@@ -1,12 +1,12 @@
-# OpenClip
+# ShotFrame
 
 Turn a long stream, a podcast or any recording into captioned, edited Shorts (9:16) or regular videos (16:9), on your own computer.
 
-Paste a public YouTube, Twitch, Kick, TikTok, Instagram or Facebook link (a past broadcast, a clip/reel, or a YouTube or Twitch stream that is still live) or drop in a video file. OpenClip transcribes it locally, finds the best moments, edits each one with the template you choose, and exports ready-to-post MP4s. If you want, it also writes titles with AI and schedules the uploads to your YouTube channel.
+Paste a public YouTube, Twitch, Kick, TikTok, Instagram or Facebook link (a past broadcast, a clip/reel, or a YouTube or Twitch stream that is still live) or drop in a video file. ShotFrame transcribes it locally, finds the best moments, edits each one with the template you choose, and exports ready-to-post MP4s. If you want, it also writes titles with AI and schedules the uploads to your YouTube channel.
 
 ## See it in action
 
-All three clips were made by OpenClip from one 12-minute film, *Tears of Steel* (credited below). The app transcribed it, found the moments and edited them; only the on-screen hook text was typed by hand. Click a preview to watch the full MP4 with sound.
+All three clips were made by ShotFrame from one 12-minute film, *Tears of Steel* (credited below). The app transcribed it, found the moments and edited them; only the on-screen hook text was typed by hand. Click a preview to watch the full MP4 with sound.
 
 | Skull Ending *(meme edit)* | Meme Reveal *(meme edit)* | Context Hit *(standard)* |
 | :---: | :---: | :---: |
@@ -35,7 +35,7 @@ All three clips were made by OpenClip from one 12-minute film, *Tears of Steel* 
 - **Edit everything.** Trim on words, fix captions, cut out the middle, add zooms, freezes, replays, sounds and labels.
 - **Checks every export.** Too quiet, clipping sound, black or frozen picture, or blurry footage get a warning on the clip before you post.
 - **Post it.** A posting calendar with YouTube uploads and scheduling, and optional **auto-post**: when a project finishes, the best clips upload right away and the rest are spread over the next days.
-- **Learns from your channel.** Once you have a few uploads, OpenClip reads their view counts and favours the kinds of moments your channel does best with.
+- **Learns from your channel.** Once you have a few uploads, ShotFrame reads their view counts and favours the kinds of moments your channel does best with.
 
 ---
 
@@ -43,7 +43,7 @@ All three clips were made by OpenClip from one 12-minute film, *Tears of Steel* 
 
 You need four programs. Install them once, and make sure each one is on your `PATH`.
 
-OpenClip is developed and tested on Windows 11; macOS and Linux should work but are less tested. No graphics card is needed. Plan for about 10 GB of free disk space.
+ShotFrame is developed and tested on Windows 11; macOS and Linux should work but are less tested. No graphics card is needed. Plan for about 10 GB of free disk space.
 
 | Program | Version | Where to get it |
 | --- | --- | --- |
@@ -134,13 +134,13 @@ You don't install any of these by hand:
 
 None of these need a GPU, and yt-dlp uses your Node.js for YouTube, so you don't need anything else.
 
-> Use a drive with free space: Whisper models, downloads and renders can take several GB. OpenClip keeps all of its caches, models, uploads and temporary files **inside the project folder**.
+> Use a drive with free space: Whisper models, downloads and renders can take several GB. ShotFrame keeps all of its caches, models, uploads and temporary files **inside the project folder**.
 
 ## 2. Download and set up
 
 ```powershell
-git clone https://github.com/jaspher19/open-clip-editor.git
-cd open-clip-editor
+git clone https://github.com/shoptme45/ShotFrame.git
+cd ShotFrame
 npm ci --cache .cache/npm
 npm run setup          # creates .venv and installs the Python workers (faster-whisper, yt-dlp)
 npm run setup:faces    # optional: face-follow framing model
@@ -151,10 +151,11 @@ npm run build          # builds the web app
 ## 3. Start the app
 
 ```powershell
-npm start
+npm start              # starts web server on http://localhost:5173
+npm run app            # launches the ShotFrame desktop application
 ```
 
-Open **<http://localhost:5173>** in your browser. Leave the terminal open while you use the app; press `Ctrl+C` to stop it.
+Open **<http://localhost:5173>** in your browser, or run the standalone ShotFrame desktop window. Leave the terminal open if running `npm start`; press `Ctrl+C` to stop it.
 
 The first transcription downloads the Whisper model you picked (the `small.en` default is about 0.5 GB). On a CPU, transcribing an hour of video takes several minutes or more.
 
@@ -164,7 +165,7 @@ The first transcription downloads the Whisper model you picked (the `small.en` d
 2. **Edit style.** Choose **Meme edit** or **Standard clips**, then pick a template. Each card plays a preview.
 3. **Moments.** Choose how many clips you want (or *Auto*, about one per 11 minutes of video). Then press the start button.
 
-OpenClip downloads (or uploads), transcribes, finds the moments and edits every one. When it's done, each clip is ready to download or post. Open any clip to change it:
+ShotFrame downloads (or uploads), transcribes, finds the moments and edits every one. When it's done, each clip is ready to download or post. Open any clip to change it:
 
 - Click transcript words to set the start and end, or to fix a caption.
 - Change the template, font, caption position, colours, motion and hook text in **Templates & style**.
@@ -222,14 +223,14 @@ Restart the app after editing `.env`. AI features send transcript text to the pr
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable **YouTube Data API v3**.
 2. Set up the OAuth consent screen and add your Google account as a **test user**.
 3. Create an **OAuth client ID** of type **Desktop app** and save its JSON inside this project's `.cache/` folder (it is ignored by Git).
-4. In OpenClip, open **Automation**, load that JSON and click **Connect YouTube** (the browser asks for your consent once).
+4. In ShotFrame, open **Automation**, load that JSON and click **Connect YouTube** (the browser asks for your consent once).
 5. Open **Posting calendar**, add edited clips (or any finished MP4), edit the title, description and tags, and save drafts.
 6. Select drafts and press **Upload selected**. Uploads are **private by default**. A scheduled post uploads now and YouTube publishes it at the time you set. New Google Cloud projects may be limited to private uploads until Google audits them.
 7. Optional: in **Posting calendar → Auto-post**, turn on auto-posting. When a project finishes, its best clean clips (kept, exported, no warnings) upload as public right away (2 by default) and up to 9 more are scheduled at your daily release times, using titles built from the on-screen hook with an emoji and hashtags. Each project auto-posts once, and nothing already uploaded is uploaded again. YouTube allows about 6 uploads a day by default, so keep the numbers near that.
 
-**Learning from your channel.** With YouTube connected, OpenClip reads the view counts of the clips it uploaded (twice a day; turn it off with `LESSONS_AUTO=0` in `.env`). After four or more uploads that are at least three days old, the picker favours the kinds of moments that did better on your channel, and says so on the clip (for example "Your channel: loud reactions get 40% more views").
+**Learning from your channel.** With YouTube connected, ShotFrame reads the view counts of the clips it uploaded (twice a day; turn it off with `LESSONS_AUTO=0` in `.env`). After four or more uploads that are at least three days old, the picker favours the kinds of moments that did better on your channel, and says so on the clip (for example "Your channel: loud reactions get 40% more views").
 
-**Automatic thumbnails.** When you add a regular (horizontal) video to the posting calendar, OpenClip makes a 1280×720 thumbnail from the clip's project: the streamer's biggest reaction cut out with a white outline over a bright gameplay frame, two to four big words from the clip title (or your own), the game name, and an optional LIVE badge. Change the words or make it again from the post's thumbnail panel. YouTube does not let apps set a Shorts thumbnail, so for Shorts the panel makes an image to download and set in the YouTube app. The official game logo is never used; the game name is drawn in OpenClip's own lettering. Run `npm run setup:faces` once to download the face models.
+**Automatic thumbnails.** When you add a regular (horizontal) video to the posting calendar, ShotFrame makes a 1280×720 thumbnail from the clip's project: the streamer's biggest reaction cut out with a white outline over a bright gameplay frame, two to four big words from the clip title (or your own), the game name, and an optional LIVE badge. Change the words or make it again from the post's thumbnail panel. YouTube does not let apps set a Shorts thumbnail, so for Shorts the panel makes an image to download and set in the YouTube app. The official game logo is never used; the game name is drawn in ShotFrame's own lettering. Run `npm run setup:faces` once to download the face models.
 
 An upload log stops the same file from being uploaded twice, unless you choose **Upload anyway**. Scheduled times currently use UTC+8. See [docs/AUTOMATION.md](docs/AUTOMATION.md) for live-stream capture, repeatable automation scripts and their limits.
 
@@ -248,8 +249,8 @@ npm run setup:references                                             # optional:
 - **Captions don't render, or setup complains about libass.** Install a full FFmpeg build and make sure it's first on your `PATH`.
 - **A YouTube, Twitch, Kick, TikTok, Instagram or Facebook link fails.** These sites change often. Run `npm run setup` to update yt-dlp, or download the video and drop the file in instead. Private, members-only, subscriber-only and DRM videos aren't supported. For a Kick stream, wait until it has ended.
 - **A clip has a "Blurry" warning.** For long or live streams each clip is rendered from a 1080p download of its part. If the platform only offered a low quality, or that download failed, the clip is made from the light copy and marked. Render it again later to retry; auto-post skips these clips.
-- **Twitch live chat.** When you import a Twitch channel that is live, OpenClip reads its public chat (anonymously, text only, no usernames) and uses chat spikes to find moments when you paste the link again later.
-- **Twitch: favour what viewers clipped.** Add your own free Twitch app's `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` to `.env` (see `.env.example`). For Twitch VODs, OpenClip then reads the clips viewers made of the broadcast and ranks those moments higher; each such clip says "Viewers clipped this" with the view count.
+- **Twitch live chat.** When you import a Twitch channel that is live, ShotFrame reads its public chat (anonymously, text only, no usernames) and uses chat spikes to find moments when you paste the link again later.
+- **Twitch: favour what viewers clipped.** Add your own free Twitch app's `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` to `.env` (see `.env.example`). For Twitch VODs, ShotFrame then reads the clips viewers made of the broadcast and ranks those moments higher; each such clip says "Viewers clipped this" with the view count.
 - **Face follow falls back to center.** Run `npm run setup:faces`. Dark scenes, side profiles and fast motion can still fall back to center.
 - **Port 5173 is in use.** Set `PORT=5180` (or another free port) in `.env`.
 - **Disk space.** Each project lives in `work/<project id>/`. Stop the app before deleting a project folder.
@@ -274,4 +275,4 @@ Contributions are welcome. Good starting points: moment selection quality, more 
 
 MIT for the original project code; see [LICENSE](LICENSE). Fonts, sounds, dependencies and external programs keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The meme sounds and the skull artwork are original and generated in code.
 
-The example clips and screenshots use footage from **Tears of Steel**, (CC) Blender Foundation | [mango.blender.org](https://mango.blender.org), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The clips are short excerpts cropped to 9:16, with captions, titles and effects added by OpenClip. No other third-party video, music or branding is included.
+The example clips and screenshots use footage from **Tears of Steel**, (CC) Blender Foundation | [mango.blender.org](https://mango.blender.org), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The clips are short excerpts cropped to 9:16, with captions, titles and effects added by ShotFrame. No other third-party video, music or branding is included.

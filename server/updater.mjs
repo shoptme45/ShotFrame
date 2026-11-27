@@ -562,7 +562,7 @@ export class AppUpdater extends EventEmitter {
         }
 
         needsServerRestart =
-          changedFiles.some((f) => /^(server|scripts|presets)\//.test(f) || f === 'package.json') ||
+          changedFiles.some((f) => /^(server|scripts|presets|electron)\//.test(f) || f === 'package.json') ||
           Boolean(force && mode === 'rebuild' && process.env.SHOTFRAME_SUPERVISED === '1');
 
         repo = await this.inspectRepo();

@@ -635,6 +635,9 @@ export default function SettingsModal({
             }
           };
 
+          const desktopBridge = typeof window !== 'undefined' ? window.shotframeDesktop : undefined;
+          const isElectron = Boolean(desktopBridge?.isElectron || health?.electronApp);
+
           const installShortcut = async () => {
             setShortcutBusy(true);
             setShortcutMsg('');
@@ -643,11 +646,32 @@ export default function SettingsModal({
               const r = await fetch('/api/app/shortcut', { method: 'POST' });
               const d = await r.json();
               if (!r.ok) throw new Error(d?.error || 'Failed to install Desktop shortcut');
+              const modeNote = d.launcherKind === 'packaged' ? ' -> ShotFrame.exe' : '';
               setShortcutMsg(
                 d.shortcuts?.length
-                  ? `Installed ${d.shortcuts.length} Windows shortcut(s) (Desktop & Start Menu).`
+                  ? `Installed ${d.shortcuts.length} Windows shortcut(s) (Desktop & Start Menu${modeNote}).`
                   : 'Generated ShotFrame desktop launcher scripts.',
               );
+            } catch (err) {
+              setUpdateErr((err as Error).message);
+            } finally {
+              setShortcutBusy(false);
+            }
+          };
+
+          const switchWorkspace = async () => {
+            if (!desktopBridge?.selectWorkspace) return;
+            setShortcutBusy(true);
+            setShortcutMsg('');
+            setUpdateErr('');
+            try {
+              const res = await desktopBridge.selectWorkspace();
+              if (res.canceled) return;
+              if (!res.ok) {
+                if (res.error) setUpdateErr(res.error);
+                return;
+              }
+              setShortcutMsg(`Linked Git workspace: ${res.workspaceRoot}`);
             } catch (err) {
               setUpdateErr((err as Error).message);
             } finally {
@@ -689,11 +713,27 @@ export default function SettingsModal({
                     <div className="sf-update-meta">
                       <span>Branch: <code>{st?.repo?.branch || 'local'}</code></span>
                       {st?.repo?.shortCommit && <span>Commit: <code>{st.repo.shortCommit}</code></span>}
-                      <span>Mode: {st?.desktopApp ? 'Desktop App (Supervised)' : st?.supervised ? 'Supervised Host' : 'Local Server'}</span>
+                      <span>
+                        Mode:{' '}
+                        {isElectron
+                          ? health?.workspaceMode === 'bundled'
+                            ? 'Native Desktop App (Standalone)'
+                            : 'Native Desktop App (.exe)'
+                          : st?.desktopApp
+                            ? 'Desktop App (Supervised)'
+                            : st?.supervised
+                              ? 'Supervised Host'
+                              : 'Local Server'}
+                      </span>
                       {(st?.repo?.dirtyCount || 0) > 0 && (
                         <span className="sf-update-pill is-warn">{st?.repo?.dirtyCount} local edit{st?.repo?.dirtyCount === 1 ? '' : 's'}</span>
                       )}
                     </div>
+                    {health?.workspaceRoot && (
+                      <div className="sf-update-meta">
+                        <span>Workspace: <code>{health.workspaceRoot}</code></span>
+                      </div>
+                    )}
                   </div>
                   <span className={`sf-update-pill ${st?.updateAvailable ? 'is-ok' : st?.state === 'error' ? 'is-warn' : ''}`}>
                     {st?.state === 'updating'
@@ -830,6 +870,17 @@ export default function SettingsModal({
                     <AppWindow size={14} aria-hidden="true" />
                     <span>{shortcutBusy ? 'Installing…' : 'Create Desktop & Start Menu Shortcut'}</span>
                   </button>
+                  {isElectron && desktopBridge?.selectWorkspace && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={shortcutBusy}
+                      onClick={() => void switchWorkspace()}
+                    >
+                      <FolderOpen size={14} aria-hidden="true" />
+                      <span>Link Git Workspace…</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"

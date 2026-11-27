@@ -17,7 +17,24 @@ export type CaptionTemplate={id:string;label:string;font:string;size:number;uppe
 export type UpdaterSettings={autoUpdate:boolean;autoCheckIntervalMinutes:number;updateRemote:string;updateBranch:string};
 export type UpdaterPendingCommit={hash:string;subject:string;relativeDate:string};
 export type UpdaterStatus={bootId:string;reloadToken:string|null;supervised:boolean;desktopApp:boolean;state:'idle'|'checking'|'available'|'up-to-date'|'updating'|'restarting'|'error';phase:string;error:string;updateAvailable:boolean;canRestart:boolean;busyReason:string;deferredApply:boolean;lastCheckedAt:string|null;lastUpdatedAt:string|null;settings:UpdaterSettings;repo:{gitAvailable:boolean;version:string;branch:string;commit:string;shortCommit:string;commitMessage:string;commitDate:string;remote:string;remoteUrl:string;targetRef:string;targetResolved?:boolean;dirtyCount:number;dirtyFiles:string[];ahead:number;behind:number;remoteCommit:string;remoteMessage:string;pendingCommits:UpdaterPendingCommit[]};logs:{time:string;message:string}[]};
-export type Health={pythonReady:boolean;providers:Record<string,boolean>&{judge?:string|null};cachedModels:string[];styles:string[];captionTemplates?:CaptionTemplate[];templates:EditTemplate[];fonts:{id:string;name:string;family:string}[];features?:{faceTrack:boolean;music:boolean;creatorStyles:boolean;studioEngine?:boolean;updater?:boolean;desktopApp?:boolean};studioEngine?:{ready:boolean;version:string;wasmBytes:number;wasmBrotliBytes?:number;jsUrl?:string|null;wasmUrl?:string|null};defaultSaveDir?:string;systemDownloadsDir?:string;version?:string;bootId?:string;commit?:string;updateAvailable?:boolean;updaterState?:string;supervised?:boolean;desktopApp?:boolean};
+export type Health={pythonReady:boolean;providers:Record<string,boolean>&{judge?:string|null};cachedModels:string[];styles:string[];captionTemplates?:CaptionTemplate[];templates:EditTemplate[];fonts:{id:string;name:string;family:string}[];features?:{faceTrack:boolean;music:boolean;creatorStyles:boolean;studioEngine?:boolean;updater?:boolean;desktopApp?:boolean};studioEngine?:{ready:boolean;version:string;wasmBytes:number;wasmBrotliBytes?:number;jsUrl?:string|null;wasmUrl?:string|null};defaultSaveDir?:string;systemDownloadsDir?:string;version?:string;bootId?:string;commit?:string;updateAvailable?:boolean;updaterState?:string;supervised?:boolean;desktopApp?:boolean;electronApp?:boolean;workspaceMode?:string;workspaceRoot?:string};
+
+declare global{
+  interface ShotFrameDesktopBridge{
+    isElectron:boolean;
+    versions:{electron:string;node:string};
+    getInfo:()=>Promise<{isElectron:boolean;isPackaged:boolean;appVersion:string;executablePath:string;mode:'workspace'|'bundled';workspaceRoot:string;workDir:string;hasGit:boolean;port:number;savedWorkspace:string}>;
+    selectWorkspace:()=>Promise<{ok:boolean;canceled?:boolean;error?:string;workspaceRoot?:string;mode?:string}>;
+    resetToBundled:()=>Promise<{ok:boolean;mode?:string;workspaceRoot?:string;error?:string}>;
+    openWorkspaceFolder:()=>Promise<string>;
+    revealPath:(targetPath:string)=>Promise<boolean>;
+    openExternal:(url:string)=>Promise<boolean>;
+    restartBackend:()=>Promise<boolean>;
+  }
+  interface Window{
+    shotframeDesktop?:ShotFrameDesktopBridge;
+  }
+}
 
 export type EditTemplate={id:string;name:string;category:string;description:string;sample:string;accent:string;fontFamily:string;settings:Partial<Settings>;referenceUrl?:string;reference?:ReferenceSample|null;requiresCompilation?:boolean;group?:string;moment?:MomentShape};
 

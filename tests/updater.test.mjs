@@ -64,7 +64,7 @@ test('AppUpdater checks updates, guards busy work, and live-reloads frontend-onl
       if (args[0] === 'rev-parse' && args[1] === '--short') return { stdout: `${headSha.slice(0, 7)}\n` };
       if (args[0] === 'log' && args[1] === '-1' && args[2]?.includes('%s%n%cI')) return { stdout: 'feat: initial\n2026-11-27T00:00:00Z\n' };
       if (args[0] === 'status') return { stdout: dirty ? ' M web/src/App.tsx\n' : '' };
-      if (args[0] === 'remote') return { stdout: 'https://github.com/example/open-clip-editor.git\n' };
+      if (args[0] === 'remote') return { stdout: 'https://github.com/example/shotframe.git\n' };
       if (args[0] === 'rev-parse' && args[1] === '--abbrev-ref' && args[2] === '@{u}') return { stdout: 'origin/master\n' };
       if (args[0] === 'rev-parse' && args[1] === '--verify') return { stdout: '2222222222\n' };
       if (args[0] === 'rev-list') return { stdout: `0\t${behindCount}\n` };
@@ -139,7 +139,7 @@ test('AppUpdater requests server restart when server files change and routes exp
       if (args[0] === 'rev-parse' && args[1] === '--short') return { stdout: `${headSha}\n` };
       if (args[0] === 'log' && args[1] === '-1' && args[2]?.includes('%s%n%cI')) return { stdout: 'init\n2026-11-27T00:00:00Z\n' };
       if (args[0] === 'status') return { stdout: '' };
-      if (args[0] === 'remote') return { stdout: 'https://github.com/example/open-clip-editor.git\n' };
+      if (args[0] === 'remote') return { stdout: 'https://github.com/example/shotframe.git\n' };
       if (args[0] === 'rev-parse' && args[1] === '--abbrev-ref' && args[2] === '@{u}') return { stdout: 'origin/master\n' };
       if (args[0] === 'rev-parse' && args[1] === '--verify') return { stdout: 'bbbbbbb\n' };
       if (args[0] === 'rev-list') return { stdout: `0\t${behindCount}\n` };

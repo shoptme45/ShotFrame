@@ -25,7 +25,7 @@
     <title>ShotFrame</title>
     <script>
       try {
-        const saved = localStorage.getItem('shotframe-theme') || localStorage.getItem('openclip-theme');
+        const saved = localStorage.getItem('shotframe-theme');
         if (saved === 'light' || saved === 'dark') {
           document.documentElement.dataset.theme = saved;
         }

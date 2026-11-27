@@ -108,6 +108,37 @@ export async function ensureAppIcons(rootDir = ROOT) {
   };
 }
 
+export function findElectronApp(rootDir = ROOT) {
+  const packagedExe = path.join(rootDir, 'dist-desktop', 'win-unpacked', 'ShotFrame.exe');
+  if (fs.existsSync(packagedExe)) return { exe: packagedExe, kind: 'packaged' };
+  const devElectron = path.join(
+    rootDir,
+    'node_modules',
+    'electron',
+    'dist',
+    process.platform === 'win32' ? 'electron.exe' : 'electron',
+  );
+  if (fs.existsSync(devElectron)) return { exe: devElectron, kind: 'electron' };
+  return null;
+}
+
+function persistElectronWorkspace(rootDir) {
+  if (process.platform !== 'win32') return;
+  const hasServer = fs.existsSync(path.join(rootDir, 'server', 'index.mjs'));
+  const hasDeps = fs.existsSync(path.join(rootDir, 'node_modules', 'express', 'package.json'));
+  if (!hasServer || !hasDeps) return;
+  const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+  const cfgPath = path.join(appData, 'ShotFrame', 'electron-config.json');
+  let prev = {};
+  try {
+    if (fs.existsSync(cfgPath)) prev = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) || {};
+  } catch {
+    prev = {};
+  }
+  fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+  fs.writeFileSync(cfgPath, `${JSON.stringify({ ...prev, workspaceRoot: rootDir }, null, 2)}\n`, 'utf8');
+}
+
 export function writeLauncherFiles(rootDir = ROOT) {
   const vbsPath = path.join(rootDir, 'ShotFrame.vbs');
   const cmdPath = path.join(rootDir, 'ShotFrame.cmd');
@@ -136,6 +167,8 @@ export function writeLauncherFiles(rootDir = ROOT) {
 export async function createDesktopShortcuts(rootDir = ROOT) {
   const icons = await ensureAppIcons(rootDir);
   const { vbsPath, cmdPath } = writeLauncherFiles(rootDir);
+  persistElectronWorkspace(rootDir);
+  const electronApp = findElectronApp(rootDir);
   const shortcuts = [];
 
   if (process.platform === 'win32') {
@@ -153,13 +186,18 @@ export async function createDesktopShortcuts(rootDir = ROOT) {
     ].filter((p) => fs.existsSync(path.dirname(p)));
 
     const ico = icons.icoPath || '';
+    const usePackagedExe = electronApp?.kind === 'packaged';
+    const targetPath = usePackagedExe ? electronApp.exe : '$env:SystemRoot\\System32\\wscript.exe';
+    const shortcutArgs = usePackagedExe
+      ? `--workspace="${rootDir.replace(/"/g, '')}"`
+      : `//B //Nologo "${vbsPath.replace(/"/g, '')}"`;
     const script = `
 $ws = New-Object -ComObject WScript.Shell
 $targets = @(${targets.map((t) => `'${t.replace(/'/g, "''")}'`).join(', ')})
 foreach ($lnk in $targets) {
   $s = $ws.CreateShortcut($lnk)
-  $s.TargetPath = "$env:SystemRoot\\System32\\wscript.exe"
-  $s.Arguments = '//B //Nologo "${vbsPath.replace(/"/g, '')}"'
+  $s.TargetPath = "${targetPath}"
+  $s.Arguments = '${shortcutArgs.replace(/'/g, "''")}'
   $s.WorkingDirectory = '${rootDir.replace(/'/g, "''")}'
   $s.Description = 'ShotFrame AI Clip & Studio Editor'
   if ('${ico.replace(/'/g, "''")}' -ne '') {
@@ -179,7 +217,15 @@ foreach ($lnk in $targets) {
     shortcuts.push(...targets);
   }
 
-  return { ok: true, shortcuts, vbsPath, cmdPath, ...icons };
+  return {
+    ok: true,
+    shortcuts,
+    vbsPath,
+    cmdPath,
+    launcherTarget: electronApp?.exe || vbsPath,
+    launcherKind: electronApp?.kind || 'browser-app',
+    ...icons,
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

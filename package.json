@@ -1,8 +1,10 @@
 {
-  "name": "open-clip-editor",
+  "name": "shotframe",
   "version": "0.3.0",
   "private": true,
   "type": "module",
+  "main": "electron/main.cjs",
+  "author": "ShotFrame",
   "description": "Local YouTube and long-video clipping, captions and creator editing",
   "license": "MIT",
   "engines": {
@@ -12,7 +14,10 @@
     "setup": "node scripts/setup.mjs",
     "start": "node server/index.mjs",
     "app": "node scripts/launch-app.mjs",
+    "electron": "electron .",
     "desktop:install": "node scripts/install-desktop-app.mjs",
+    "desktop:build": "npm run build && electron-builder --win --x64",
+    "desktop:build:dir": "npm run build && electron-builder --win --x64 --dir",
     "clip": "node server/cli.mjs",
     "test": "node --test tests/*.test.mjs",
     "lint": "node scripts/lint.mjs",
@@ -40,8 +45,58 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "playwright": "^1.64.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.5"
+  },
+  "build": {
+    "appId": "com.shotframe.studio",
+    "productName": "ShotFrame",
+    "asar": false,
+    "compression": "normal",
+    "directories": {
+      "output": "dist-desktop"
+    },
+    "files": [
+      "electron/**/*",
+      "server/**/*",
+      "scripts/**/*",
+      "web/dist/**/*",
+      "assets/**/*",
+      "presets/**/*",
+      "workers/**/*.py",
+      "workers/requirements.txt",
+      "package.json",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "!**/*.map"
+    ],
+    "win": {
+      "icon": "assets/shotframe.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ShotFrame",
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
+    }
   }
 }

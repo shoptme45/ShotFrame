@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>ShotFrame</title>
+    <style>
+      @property --arc-start {
+        syntax: '<angle>';
+        inherits: false;
+        initial-value: 0deg;
+      }
+
+      @property --arc-end {
+        syntax: '<angle>';
+        inherits: false;
+        initial-value: 158deg;
+      }
+
+      @property --progress-dash-animation {
+        syntax: '*';
+        inherits: false;
+        initial-value: , progress-dash 2.8s ease-in-out infinite;
+      }
+
+      :root {
+        color-scheme: light dark;
+        --bg-light: #f5f6f8;
+        --bg-dark: #0e0e11;
+        --fg-light: #16181d;
+        --fg-dark: #f2f4f8;
+        --muted-light: #5c6370;
+        --muted-dark: #98a0b3;
+        --accent-light: #10a37f;
+        --accent-dark: #10a37f;
+        --track-light: rgba(22, 24, 29, 0.14);
+        --track-dark: rgba(255, 255, 255, 0.14);
+
+        --bg: var(--bg-light);
+        --fg: var(--fg-light);
+        --muted: var(--muted-light);
+        --accent: var(--accent-light);
+        --track: var(--track-light);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: var(--bg-dark);
+          --fg: var(--fg-dark);
+          --muted: var(--muted-dark);
+          --accent: var(--accent-dark);
+          --track: var(--track-dark);
+        }
+      }
+
+      @supports (color: light-dark(white, black)) {
+        :root {
+          --bg: light-dark(var(--bg-light), var(--bg-dark));
+          --fg: light-dark(var(--fg-light), var(--fg-dark));
+          --muted: light-dark(var(--muted-light), var(--muted-dark));
+          --accent: light-dark(var(--accent-light), var(--accent-dark));
+          --track: light-dark(var(--track-light), var(--track-dark));
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+
+      main {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 24px;
+        text-align: center;
+      }
+
+      .mark {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        background: #141417;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+      }
+
+      .title {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .status {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      progress.loading-spinner:indeterminate::-webkit-progress-bar,
+      progress.loading-spinner:indeterminate::-webkit-progress-value {
+        display: none;
+        background: none;
+      }
+
+      progress.loading-spinner:indeterminate {
+        --_from: calc(90deg + var(--arc-start, 0deg));
+        --_to: calc(90deg + var(--arc-end, 158deg));
+        --size: 28px;
+        --thickness: 3px;
+        --_used-duration: 1.3s;
+
+        appearance: none;
+        width: var(--size);
+        height: var(--size);
+        border-radius: 50%;
+        background: conic-gradient(
+            from var(--_from),
+            var(--accent) calc(var(--_to) - var(--_from)),
+            transparent 0
+          )
+          var(--track);
+        animation: progress-spin var(--_used-duration) linear infinite var(--progress-dash-animation, );
+      }
+
+      @supports (background-clip: border-area) {
+        progress.loading-spinner:indeterminate {
+          background-clip: border-area;
+          border: var(--thickness) solid transparent;
+          background-origin: border-box;
+        }
+      }
+
+      @supports not (background-clip: border-area) {
+        progress.loading-spinner:indeterminate {
+          --clip-boundary: calc(100% - var(--thickness));
+          mask-image: radial-gradient(
+            farthest-side,
+            transparent var(--clip-boundary),
+            black var(--clip-boundary)
+          );
+          border: 0;
+        }
+      }
+
+      @media (forced-colors: active) {
+        progress.loading-spinner:indeterminate {
+          forced-color-adjust: none;
+          --accent: CanvasText;
+          --track: Canvas;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        progress.loading-spinner:indeterminate {
+          --_used-duration: 6s;
+          --progress-dash-animation: ;
+          --arc-end: 158deg;
+        }
+      }
+
+      @keyframes progress-spin {
+        to {
+          rotate: 1turn;
+        }
+      }
+
+      @keyframes progress-dash {
+        from {
+          --arc-start: 0deg;
+          --arc-end: 6deg;
+        }
+        50% {
+          --arc-start: 100deg;
+          --arc-end: 356deg;
+        }
+        to {
+          --arc-start: 360deg;
+          --arc-end: 366deg;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="36" height="36">
+          <rect x="6" y="6" width="52" height="52" rx="14" fill="#141417" />
+          <path d="M18 22h10l6 20h12" fill="none" stroke="#10a37f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="46" cy="22" r="4" fill="#f59e0b" />
+        </svg>
+      </div>
+      <div class="title">ShotFrame</div>
+      <progress aria-label="Starting ShotFrame local engine" class="loading-spinner"></progress>
+      <p class="status" id="splash-status">Starting local workspace and engine...</p>
+    </main>
+  </body>
+</html>

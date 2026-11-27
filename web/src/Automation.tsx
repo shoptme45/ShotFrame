@@ -289,13 +289,19 @@ export default function Automation({
   }
 
   async function connect() {
-    const win = window.open('', 'openclip-youtube', 'width=620,height=760');
+    const bridge = typeof window !== 'undefined' ? window.shotframeDesktop : undefined;
+    const win = bridge?.openExternal ? null : window.open('', 'shotframe-youtube', 'width=620,height=760');
     setBusy('connect');
     setError('');
     try {
       const data = await request<{ url: string }>('/api/youtube/connect', 'POST', {});
-      if (win) win.location.href = data.url;
-      else window.location.href = data.url;
+      if (bridge?.openExternal) {
+        await bridge.openExternal(data.url);
+      } else if (win) {
+        win.location.href = data.url;
+      } else {
+        window.location.href = data.url;
+      }
     } catch (e) {
       win?.close();
       setError((e as Error).message);
