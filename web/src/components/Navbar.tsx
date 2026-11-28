@@ -3,12 +3,10 @@ import {
   Bot,
   Calendar,
   ChevronDown,
-  DownloadCloud,
   Film,
   FolderOpen,
   Moon,
   Plus,
-  RefreshCw,
   Scissors,
   SlidersHorizontal,
   Sun,
@@ -268,33 +266,6 @@ export function Navbar({
 
         <button
           type="button"
-          className={`icon-button ${updateAvailable ? 'sf-update-btn has-update' : updaterState === 'updating' || updaterState === 'restarting' ? 'sf-update-btn is-busy' : 'sf-update-btn'}`}
-          onClick={onOpenUpdates || onOpenSettings}
-          aria-label={
-            updaterState === 'updating' || updaterState === 'restarting'
-              ? 'Updating ShotFrame'
-              : updateAvailable
-                ? 'Update Available — Open Updates'
-                : 'Check for Updates'
-          }
-          title={
-            updaterState === 'updating' || updaterState === 'restarting'
-              ? 'Updating ShotFrame…'
-              : updateAvailable
-                ? 'Update Available — Click to update on the fly'
-                : 'Updates & Desktop App'
-          }
-        >
-          {updaterState === 'updating' || updaterState === 'restarting' ? (
-            <RefreshCw size={15} className="spin" aria-hidden="true" />
-          ) : (
-            <DownloadCloud size={15} aria-hidden="true" />
-          )}
-          {updateAvailable && <span className="sf-update-dot" aria-hidden="true" />}
-        </button>
-
-        <button
-          type="button"
           className="icon-button"
           onClick={onToggleTheme}
           aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -316,13 +287,20 @@ export function Navbar({
 
         <button
           type="button"
-          className={inStudio ? 'icon-button' : 'btn btn-secondary btn-sm'}
+          className={inStudio ? 'icon-button sf-settings-nav-btn' : 'btn btn-secondary btn-sm sf-settings-nav-btn'}
           onClick={onOpenSettings}
-          aria-label="Settings"
-          title="Pipeline and Workspace Settings"
+          aria-label={updateAvailable ? 'Settings (Update available)' : 'Settings'}
+          title={
+            updaterState === 'updating' || updaterState === 'restarting'
+              ? 'Pipeline and Workspace Settings — Updating ShotFrame…'
+              : updateAvailable
+                ? 'Pipeline and Workspace Settings — Update available in Updates & App'
+                : 'Pipeline and Workspace Settings'
+          }
         >
           <SlidersHorizontal size={15} aria-hidden="true" />
           {!inStudio && <span>Settings</span>}
+          {updateAvailable && <span className={inStudio ? 'sf-update-dot' : 'sf-tab-badge'} aria-hidden="true" />}
         </button>
       </div>
     </header>

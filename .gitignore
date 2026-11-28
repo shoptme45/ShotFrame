@@ -138,6 +138,7 @@ dist
 # ShotFrame local workspace, caches, builds, and secrets
 .venv/
 dist-desktop/
+ui-test/
 work/
 evidence/
 web/dist/

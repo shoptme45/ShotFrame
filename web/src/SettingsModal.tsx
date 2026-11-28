@@ -17,6 +17,7 @@ import type { Health, Settings, UpdaterStatus } from './types';
 import { useModalDialog } from './utils/dialog';
 import { SelectValueButton } from './components/SelectValueButton';
 import { SwitchInput } from './components/SwitchInput';
+import { SavedDirectorySection } from './components/SavedDirectorySection';
 
 export type SettingsTab = 'transcribe' | 'video' | 'captions' | 'general' | 'updates';
 
@@ -30,10 +31,13 @@ interface SettingsModalProps {
   health: Health | null;
   theme: 'light' | 'dark';
   initialTab?: SettingsTab;
+  activeJobId?: string;
+  activeJobTitle?: string;
   updaterStatus?: UpdaterStatus | null;
   deferredInstallPrompt?: BeforeInstallPromptEventLike | null;
   onClearInstallPrompt?: () => void;
   onUpdaterChange?: (status: UpdaterStatus) => void;
+  onOpenPosting?: () => void;
   onThemeChange: (theme: 'light' | 'dark') => void;
   onSave: (settings: Settings, extra?: { defaultSaveDir?: string }) => void;
   onClose: () => void;
@@ -44,10 +48,13 @@ export default function SettingsModal({
   health,
   theme,
   initialTab = 'transcribe',
+  activeJobId,
+  activeJobTitle,
   updaterStatus = null,
   deferredInstallPrompt = null,
   onClearInstallPrompt,
   onUpdaterChange,
+  onOpenPosting,
   onThemeChange,
   onSave,
   onClose,
@@ -515,44 +522,22 @@ export default function SettingsModal({
               </div>
             </div>
 
-            <label>
-              <span className="field-label">Default save folder</span>
-              <div className="sf-folder-row">
-                <input
-                  type="text"
-                  aria-label="Default save folder"
-                  className="sf-folder-input"
-                  placeholder={downloadsDir || '~/Downloads'}
-                  value={saveDir}
-                  onChange={(e) => {
-                    setSaveError('');
-                    setSaveDir(e.target.value);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={!downloadsDir || saveDir === downloadsDir}
-                  onClick={() => {
-                    setSaveError('');
-                    if (downloadsDir) setSaveDir(downloadsDir);
-                  }}
-                >
-                  <FolderOpen size={14} aria-hidden="true" />
-                  <span>Use Downloads</span>
-                </button>
-              </div>
-              <small className="sf-folder-hint">
-                Edited clips and Studio projects are saved here automatically. Default:{' '}
-                <code>{downloadsDir || 'Downloads'}</code>
-              </small>
-            </label>
-
-            {saveError && (
-              <div className="sf-modal-error" role="alert">
-                {saveError}
-              </div>
-            )}
+            <SavedDirectorySection
+              saveDir={saveDir}
+              downloadsDir={downloadsDir}
+              saveError={saveError}
+              activeJobId={activeJobId}
+              activeJobTitle={activeJobTitle}
+              onChangeSaveDir={(value) => {
+                setSaveError('');
+                setSaveDir(value);
+              }}
+              onUseDownloads={() => {
+                setSaveError('');
+                if (downloadsDir) setSaveDir(downloadsDir);
+              }}
+              onOpenPosting={onOpenPosting}
+            />
 
             <label>
               <span className="field-label">Optional channel watermark handle</span>

@@ -1123,7 +1123,7 @@ export function ManualEditorPage({
 
       <button
         type="button"
-        className={`btn btn-ghost btn-sm ${captionsOpen ? 'is-active' : ''}`}
+        className={`btn btn-secondary btn-sm fc-captions-btn ${captionsOpen ? 'is-active' : ''}`}
         disabled={!engineReady}
         aria-expanded={captionsOpen}
         title="Edit caption template style, cues, and timing along the timeline"
@@ -1153,7 +1153,7 @@ export function ManualEditorPage({
       {activeJob?.sourceUrl && (
         <button
           type="button"
-          className="btn btn-ghost btn-sm fc-icon-action"
+          className="btn btn-secondary btn-sm fc-icon-action"
           disabled={!engineReady || Boolean(busyAction)}
           onClick={() => void loadClipIntoStudio(activeClip, 'source')}
           aria-label="Load source stream"
@@ -1165,7 +1165,7 @@ export function ManualEditorPage({
 
       <button
         type="button"
-        className="btn btn-ghost btn-sm fc-icon-action"
+        className="btn btn-secondary btn-sm fc-icon-action"
         disabled={!engineReady}
         onClick={() => localFileInputRef.current?.click()}
         aria-label="Import file"
@@ -1186,32 +1186,6 @@ export function ManualEditorPage({
         <Save size={14} aria-hidden="true" />
         <span>Save</span>
         {dirty && <span className="sf-unsaved-dot" aria-hidden="true" />}
-      </button>
-
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        disabled={!engineReady || Boolean(busyAction)}
-        onClick={() => void handleExportMp4()}
-        title="Render edited timeline to H.264 MP4"
-      >
-        <Download size={14} aria-hidden="true" />
-        <span>Export MP4</span>
-      </button>
-
-      <button
-        type="button"
-        className={`btn btn-ghost btn-sm ${drawerOpen ? 'is-active' : ''}`}
-        onClick={() => {
-          setCaptionsOpen(false);
-          setDrawerOpen((v) => !v);
-        }}
-        aria-expanded={drawerOpen}
-        aria-label={`Saved (${savedFiles.length})`}
-        title={`View saved Studio projects and exports (${savedFiles.length})`}
-      >
-        <FolderOpen size={14} aria-hidden="true" />
-        <span>{savedFiles.length}</span>
       </button>
     </>
   );
