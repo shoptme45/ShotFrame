@@ -60,6 +60,12 @@
     --radius-lg: 16px;
     --radius-full: 9999px;
 
+    /* Cohesive UI Motion */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+    --motion-fast: 150ms;
+    --motion-med: 240ms;
+
     /* Compatibility semantic aliases */
     --bg-surface: var(--surface-1);
     --bg-subtle: var(--surface-2);

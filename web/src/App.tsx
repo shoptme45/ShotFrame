@@ -255,12 +255,11 @@ export default function App(){
     {screen==='manual-editor'?<ManualEditorPage job={job||(jobs[0]||null)} jobs={jobs} initialClipId={manualClipId} captionTemplates={health?.captionTemplates} theme={theme} toolbarPortalTarget={navbarStudioSlot} onBack={()=>setScreen('editor')} onOpenClip={(jobId,clipId)=>{setPendingClip({jobId,clipId});setScreen('editor');setActiveId(jobId);}} onSelectJob={jobId=>setActiveId(jobId)} onJobUpdated={updated=>setJobs(old=>upsert(old,updated))} onOpenPosting={()=>setScreen('posting')} onExport={()=>{action(`/api/jobs/${job?.id||jobs[0]?.id}/export`,{clipIds:(job?.clips||[]).map(c=>c.id)}).catch(()=>{});setScreen('editor');}}/>:screen==='posting'?<PostingPage jobs={jobs} onConnect={()=>setScreen('automation')} onOpenClip={(jobId,clipId)=>{setPendingClip({jobId,clipId});setScreen('editor');setActiveId(jobId);}} initialEditPostId={initialEditPostId} onClearInitialEditPost={()=>setInitialEditPostId(null)}/>:screen==='automation'?<AutomationPage templates={health?.templates||[]} cachedModels={health?.cachedModels||[]} onOpenJob={id=>{setScreen('editor');setActiveId(id);refresh();}} onOpenClip={(jobId,clipId)=>{setPendingClip({jobId,clipId});setScreen('editor');setActiveId(jobId);}} onEditPost={postId=>{setInitialEditPostId(postId);setScreen('posting');}}/>:!job?<section className="sf-hero-container">
       <div className="sf-hero-card">
         <div className="home-heading">
-          <span className="section-kicker"><Sparkles size={14} aria-hidden="true" /> ShotFrame AI &amp; Studio Suite</span>
           <h1 className="sf-hero-title">
             What are we clipping today?
           </h1>
           <p className="sf-hero-sub">
-            Paste a stream link or drop local footage for automatic moment detection, live speech captions, split-cam framing, and full multi-track Studio editing.
+            Paste a stream link or drop local footage to generate clips, captions, and Studio timelines.
           </p>
         </div>
 
