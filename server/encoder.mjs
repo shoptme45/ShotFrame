@@ -68,27 +68,29 @@ export async function detectVideoEncoder({ runCommand = run } = {}) {
 
 export function videoEncodeArgs({
   codec = 'libx264',
-  crf = 20,
+  crf = 18,
   fast = false,
-  maxrate = '6M',
-  bufsize = '12M',
+  maxrate = '8M',
+  bufsize = '16M',
   threads,
 } = {}) {
   if (codec === 'h264_nvenc') {
-    const cq = fast ? Math.max(crf, 23) : Math.min(25, crf + 4);
+    const cq = fast ? Math.max(crf, 22) : Math.min(23, crf + 3);
     return [
       '-c:v',
       'h264_nvenc',
       '-preset',
-      fast ? 'p1' : 'p4',
+      fast ? 'p1' : 'p5',
+      '-profile:v',
+      'high',
       '-rc',
       'vbr',
       '-cq',
       String(cq),
       '-qmin',
-      '16',
+      '14',
       '-qmax',
-      '30',
+      '28',
       '-maxrate',
       maxrate,
       '-bufsize',
@@ -105,7 +107,7 @@ export function videoEncodeArgs({
       '-preset',
       fast ? 'veryfast' : 'faster',
       '-global_quality',
-      String(fast ? Math.max(crf, 23) : crf + 2),
+      String(fast ? Math.max(crf, 22) : crf + 2),
       '-maxrate',
       maxrate,
       '-bufsize',
@@ -120,7 +122,7 @@ export function videoEncodeArgs({
       '-c:v',
       'h264_amf',
       '-quality',
-      fast ? 'speed' : 'balanced',
+      fast ? 'speed' : 'quality',
       '-rc',
       'cqp',
       '-qp_i',
@@ -137,9 +139,17 @@ export function videoEncodeArgs({
     '-c:v',
     'libx264',
     '-preset',
-    fast ? 'ultrafast' : 'superfast',
+    fast ? 'ultrafast' : 'veryfast',
+    '-profile:v',
+    'high',
+    '-level:v',
+    '4.2',
     '-crf',
     String(crf),
+    '-maxrate',
+    maxrate,
+    '-bufsize',
+    bufsize,
     '-threads',
     String(cpuThreads),
     '-pix_fmt',
@@ -149,7 +159,7 @@ export function videoEncodeArgs({
 
 export async function encodeWithFallback(
   runEncode,
-  { crf = 20, fast = false, maxrate = '6M', bufsize = '12M', threads, signal, runCommand = run } = {},
+  { crf = 18, fast = false, maxrate = '8M', bufsize = '16M', threads, signal, runCommand = run } = {},
 ) {
   const enc = await detectVideoEncoder({ runCommand });
   try {

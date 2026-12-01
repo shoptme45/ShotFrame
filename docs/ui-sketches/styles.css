@@ -1,0 +1,346 @@
+/* ShotFrame UI Sketch Studio — Shell + 8 Distinct Design Language Explorations */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+  --shell-bg: #111110;
+  --shell-panel: #1a1a18;
+  --shell-border: rgba(255, 255, 255, 0.1);
+  --shell-text: #f2f1ec;
+  --shell-muted: #9b9990;
+  --shell-accent: #e05d36;
+  --font-ui: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', Consolas, ui-monospace, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--shell-bg); color: var(--shell-text); font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
+button { font-family: inherit; cursor: pointer; }
+
+/* Studio Selector Header */
+.studio-bar {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 24px; background: rgba(17, 17, 16, 0.94); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--shell-border);
+}
+.studio-brand { display: flex; align-items: center; gap: 12px; }
+.studio-brand-mark {
+  width: 28px; height: 28px; border: 1.5px solid var(--shell-accent);
+  display: grid; place-items: center; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--shell-accent);
+}
+.studio-brand h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.studio-brand span { font-size: 12px; color: var(--shell-muted); display: block; }
+
+.studio-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mode-tabs { display: inline-flex; border: 1px solid var(--shell-border); background: var(--shell-panel); padding: 2px; border-radius: 6px; }
+.mode-tab {
+  border: 0; background: transparent; color: var(--shell-muted); padding: 6px 12px;
+  font-size: 12px; font-weight: 500; border-radius: 4px; transition: 140ms ease;
+}
+.mode-tab.active { background: var(--shell-text); color: #111; }
+.shell-btn {
+  border: 1px solid var(--shell-border); background: var(--shell-panel); color: var(--shell-text);
+  padding: 7px 12px; font-size: 12px; font-weight: 500; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.shell-btn:hover { border-color: rgba(255,255,255,0.28); }
+.shell-btn.primary { background: var(--shell-accent); border-color: var(--shell-accent); color: #fff; }
+.shell-btn.primary:hover { filter: brightness(1.08); }
+
+/* Filter / Tag Strip */
+.studio-subbar {
+  padding: 12px 24px; border-bottom: 1px solid var(--shell-border);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  background: #141413;
+}
+.filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter-pill {
+  border: 1px solid var(--shell-border); background: transparent; color: var(--shell-muted);
+  padding: 5px 11px; font-size: 12px; border-radius: 4px;
+}
+.filter-pill.active { border-color: var(--shell-accent); color: var(--shell-text); background: rgba(224,93,54,0.12); }
+.shortlist-pill { font-family: var(--font-mono); font-size: 12px; color: var(--shell-muted); }
+.shortlist-pill strong { color: var(--shell-accent); }
+
+/* Gallery Canvas */
+.gallery-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
+  gap: 28px; padding: 28px 24px 64px; max-width: 1720px; margin: 0 auto;
+}
+@media (max-width: 640px) { .gallery-grid { grid-template-columns: 1fr; padding: 16px; } }
+
+.sketch-card {
+  background: var(--shell-panel); border: 1px solid var(--shell-border); border-radius: 8px;
+  overflow: hidden; display: flex; flex-direction: column; transition: border-color 160ms ease;
+}
+.sketch-card.is-selected { border-color: var(--shell-accent); box-shadow: 0 0 0 1px var(--shell-accent); }
+.sketch-meta-head {
+  padding: 16px 20px; border-bottom: 1px solid var(--shell-border);
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+}
+.sketch-id { font-family: var(--font-mono); font-size: 11px; color: var(--shell-accent); letter-spacing: 0.06em; text-transform: uppercase; }
+.sketch-meta-head h2 { margin: 4px 0 4px; font-size: 18px; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; }
+.sketch-meta-head p { margin: 0; font-size: 13px; color: var(--shell-muted); line-height: 1.45; }
+.sketch-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.sketch-swatches { display: flex; gap: 6px; align-items: center; padding: 10px 20px; border-bottom: 1px solid var(--shell-border); background: rgba(0,0,0,0.2); flex-wrap: wrap; }
+.swatch-chip { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 11px; color: var(--shell-muted); padding: 2px 7px; border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; }
+.swatch-dot { width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.2); }
+.sketch-school { margin-left: auto; font-size: 11px; color: var(--shell-muted); font-family: var(--font-mono); }
+
+.sketch-viewport {
+  position: relative; height: 470px; overflow: hidden; background: #0c0c0b;
+}
+.sketch-viewport-inner {
+  width: 100%; height: 100%; overflow: auto;
+}
+.sketch-foot {
+  padding: 12px 20px; border-top: 1px solid var(--shell-border);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  font-size: 12px; color: var(--shell-muted);
+}
+.inner-screen-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.inner-tab {
+  border: 1px solid rgba(255,255,255,0.12); background: transparent; color: var(--shell-muted);
+  padding: 4px 9px; font-size: 11px; border-radius: 4px;
+}
+.inner-tab.active { background: rgba(255,255,255,0.14); color: var(--shell-text); border-color: rgba(255,255,255,0.3); }
+
+/* Fullscreen & Compare Layouts */
+.single-stage { padding: 20px 24px 48px; max-width: 1560px; margin: 0 auto; }
+.single-stage .sketch-viewport { height: 740px; border: 1px solid var(--shell-border); border-radius: 8px; }
+.single-nav-strip { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.single-nav-btn {
+  border: 1px solid var(--shell-border); background: var(--shell-panel); color: var(--shell-muted);
+  padding: 8px 14px; font-size: 12px; border-radius: 6px; display: flex; align-items: center; gap: 8px;
+}
+.single-nav-btn.active { border-color: var(--shell-accent); color: var(--shell-text); background: rgba(224,93,54,0.14); }
+.compare-grid { display: grid; gap: 18px; padding: 20px 24px 48px; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); }
+.compare-grid .sketch-viewport { height: 640px; }
+
+/* Selection Modal / Drawer */
+.spec-drawer {
+  position: fixed; right: 20px; bottom: 20px; z-index: 200;
+  width: min(460px, calc(100vw - 40px)); background: #191917; border: 1px solid var(--shell-accent);
+  border-radius: 8px; padding: 18px; box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+}
+.spec-drawer pre {
+  margin: 10px 0; padding: 10px; background: #0e0e0d; border: 1px solid var(--shell-border);
+  border-radius: 4px; font-family: var(--font-mono); font-size: 11px; color: #dcdad2;
+  max-height: 220px; overflow: auto; white-space: pre-wrap;
+}
+
+/* ============================================================================
+   CONCEPT 01: BRAUN BROADCAST CONSOLE (Dieter Rams Industrial)
+   ============================================================================ */
+.sk-01 {
+  min-height: 100%; background: #e9e6de; color: #1c1c1a; font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  display: grid; grid-template-rows: 46px 1fr 34px; font-size: 12px;
+}
+.sk-01-top {
+  display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+  border-bottom: 1px solid #c9c5ba; background: #e2dfd6;
+}
+.sk-01-logo { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.08em; font-size: 11px; display: flex; align-items: center; gap: 8px; }
+.sk-01-led { width: 7px; height: 7px; border-radius: 50%; background: #e04e18; }
+.sk-01-nav { display: flex; gap: 2px; }
+.sk-01-nav span { padding: 6px 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #5f5d56; border: 1px solid transparent; }
+.sk-01-nav span.on { background: #1c1c1a; color: #e9e6de; }
+.sk-01-body { display: grid; grid-template-columns: minmax(145px, 24%) minmax(0, 1fr) minmax(145px, 25%); min-height: 0; }
+.sk-01-bay { padding: 12px; border-right: 1px solid #c9c5ba; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sk-01-bay:last-child { border-right: 0; border-left: 1px solid #c9c5ba; }
+.sk-01-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #6a675f; margin-bottom: 4px; display: block; }
+.sk-01-module { background: #dedad0; border: 1px solid #c4bfb3; padding: 9px; overflow-wrap: anywhere; }
+.sk-01-meter { height: 6px; background: #c5c1b6; margin-top: 6px; position: relative; }
+.sk-01-meter i { display: block; height: 100%; background: #e04e18; }
+.sk-01-stage { background: #1c1c1a; color: #e9e6de; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-width: 0; }
+.sk-01-monitor { flex: 1; display: grid; place-items: center; border: 1px solid #33322e; background: #121210; position: relative; min-height: 210px; min-width: 0; overflow-wrap: anywhere; }
+.sk-01-frame-916 { width: min(130px, 90%); height: 210px; border: 1px solid #57544c; background: #242320; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 8px; text-align: center; }
+.sk-01-frame-cap { background: #e04e18; color: #111; font-weight: 700; font-size: 11px; padding: 3px 6px; }
+.sk-01-row { display: flex; justify-content: space-between; gap: 6px; padding: 6px 0; border-bottom: 1px solid #c9c5ba; font-family: var(--font-mono); font-size: 10.5px; }
+.sk-01-btn { background: #e04e18; color: #fff; border: 0; padding: 9px 12px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; width: 100%; }
+.sk-01-foot { border-top: 1px solid #c9c5ba; background: #dedad0; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; color: #5f5d56; }
+
+/* ============================================================================
+   CONCEPT 02: VIGNELLI SCREENING ROOM (Swiss Editorial)
+   ============================================================================ */
+.sk-02 {
+  min-height: 100%; background: #f6f4ee; color: #111110; font-family: 'Space Grotesk', sans-serif;
+  display: grid; grid-template-rows: auto 1fr;
+}
+.sk-02-head {
+  padding: 14px 20px; border-bottom: 2px solid #111110;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px;
+}
+.sk-02-title { font-size: 24px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin: 0; }
+.sk-02-kicker { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: #ff3300; margin-bottom: 4px; }
+.sk-02-menu { display: flex; gap: 14px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+.sk-02-menu span { cursor: pointer; }
+.sk-02-menu span.on { border-bottom: 2px solid #ff3300; padding-bottom: 2px; }
+.sk-02-grid { display: grid; grid-template-columns: minmax(135px, 26%) minmax(0, 1fr); min-height: 0; }
+.sk-02-rail { border-right: 1px solid #111110; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sk-02-act { border-top: 1px solid #ccc8bc; padding-top: 7px; }
+.sk-02-act strong { font-size: 18px; display: block; line-height: 1; }
+.sk-02-act span { font-size: 11px; color: #57554e; }
+.sk-02-main { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.sk-02-folio-row {
+  display: grid; grid-template-columns: 40px 88px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 9px 0; border-bottom: 1px solid #d5d1c6;
+}
+.sk-02-num { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; color: #ff3300; }
+.sk-02-thumb { aspect-ratio: 16/9; background: #191918; color: #f6f4ee; display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; }
+.sk-02-tag { font-family: var(--font-mono); font-size: 10px; border: 1px solid #111110; padding: 3px 7px; text-transform: uppercase; white-space: nowrap; }
+
+/* ============================================================================
+   CONCEPT 03: NOCTURNE GRADING SUITE (Obsidian Cinema NLE)
+   ============================================================================ */
+.sk-03 {
+  min-height: 100%; background: #08090c; color: #e4e6eb; font-family: 'Plus Jakarta Sans', sans-serif;
+  display: grid; grid-template-rows: 40px 1fr 118px; font-size: 12px;
+}
+.sk-03-bar {
+  display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+  background: #0f1117; border-bottom: 1px solid #1f2430;
+}
+.sk-03-mid { display: grid; grid-template-columns: minmax(130px, 23%) minmax(0, 1fr) minmax(135px, 24%); min-height: 0; }
+.sk-03-bin { border-right: 1px solid #1f2430; padding: 10px; background: #0c0e13; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sk-03-bin-item { padding: 7px; background: #141720; border: 1px solid #222836; border-radius: 4px; overflow-wrap: anywhere; }
+.sk-03-bin-item.on { border-color: #f59e0b; }
+.sk-03-monitors { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px; background: #050608; align-items: center; min-width: 0; }
+.sk-03-scope { border: 1px solid #222836; background: #0b0d12; padding: 8px; height: 215px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; overflow: hidden; }
+.sk-03-safe { margin: 0 auto; width: min(88px, 100%); height: 146px; border: 1px dashed #22d3ee; display: grid; place-items: center; font-size: 9.5px; color: #22d3ee; text-align: center; padding: 5px; }
+.sk-03-insp { border-left: 1px solid #1f2430; padding: 10px; background: #0c0e13; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sk-03-tl { border-top: 1px solid #1f2430; background: #0b0d12; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.sk-03-track { height: 22px; background: #131620; border: 1px solid #1f2430; position: relative; display: flex; align-items: center; padding: 0 8px; font-family: var(--font-mono); font-size: 10px; color: #7e879c; }
+.sk-03-clip-seg { position: absolute; height: 16px; background: rgba(245, 158, 11, 0.25); border: 1px solid #f59e0b; border-radius: 2px; }
+.sk-03-wave-seg { position: absolute; height: 14px; background: rgba(34, 211, 238, 0.22); border-bottom: 2px solid #22d3ee; }
+
+/* ============================================================================
+   CONCEPT 04: OPERATOR COMMAND DECK (Brutalist Terminal Batcher)
+   ============================================================================ */
+.sk-04 {
+  min-height: 100%; background: #050505; color: #ededed; font-family: 'IBM Plex Mono', monospace;
+  display: grid; grid-template-rows: 38px 34px 1fr; font-size: 11px;
+}
+.sk-04-cmd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid #262626; background: #0b0b0b; }
+.sk-04-prompt { color: #a8ff00; font-weight: 600; }
+.sk-04-telem { display: flex; gap: 18px; align-items: center; padding: 0 12px; border-bottom: 1px solid #262626; background: #090909; color: #8c8c8c; font-size: 10px; }
+.sk-04-telem b { color: #a8ff00; font-weight: 500; }
+.sk-04-table { width: 100%; border-collapse: collapse; }
+.sk-04-table th { text-align: left; padding: 8px 10px; border-bottom: 1px solid #333; color: #8c8c8c; font-weight: 500; text-transform: uppercase; font-size: 10px; }
+.sk-04-table td { padding: 8px 10px; border-bottom: 1px solid #1a1a1a; vertical-align: middle; }
+.sk-04-table tr.sel { background: rgba(168, 255, 0, 0.08); }
+.sk-04-badge { border: 1px solid #a8ff00; color: #a8ff00; padding: 2px 5px; font-size: 10px; }
+
+/* ============================================================================
+   CONCEPT 05: AUTEUR LIGHT-TABLE (Spatial Storyboard Canvas)
+   ============================================================================ */
+.sk-05 {
+  min-height: 100%; background: #181715; color: #ede8df; font-family: 'Plus Jakarta Sans', sans-serif;
+  display: grid; grid-template-rows: 74px 1fr; font-size: 12px;
+}
+.sk-05-strip {
+  border-bottom: 1px solid #302d28; background: #121110; padding: 10px 16px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.sk-05-film {
+  height: 30px; background: #22201c; border: 1px solid #38342d; border-radius: 4px;
+  display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; padding: 3px; position: relative;
+}
+.sk-05-cell { background: #2d2a24; border-radius: 2px; }
+.sk-05-cell.hot { background: #d4623b; }
+.sk-05-board {
+  padding: 18px; background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
+  background-size: 18px 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-content: start;
+}
+.sk-05-pin {
+  background: #23211e; border: 1px solid #38342e; border-radius: 6px; padding: 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.sk-05-pin.featured { border-color: #d4623b; }
+.sk-05-pin-tag { font-family: var(--font-mono); font-size: 10px; color: #5a9367; text-transform: uppercase; }
+
+/* ============================================================================
+   CONCEPT 06: HARA QUIET CUT (Japanese Quiet Minimalism)
+   ============================================================================ */
+.sk-06 {
+  min-height: 100%; background: #faf8f3; color: #262522; font-family: 'Plus Jakarta Sans', sans-serif;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 28px 32px;
+}
+.sk-06-steps { display: flex; gap: 28px; font-size: 12px; color: #9c978d; }
+.sk-06-steps span.on { color: #262522; border-bottom: 1px solid #8a6c52; padding-bottom: 4px; }
+.sk-06-center { max-width: 460px; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 18px; }
+.sk-06-center h2 { font-family: var(--font-serif); font-size: 32px; font-weight: 400; margin: 0; letter-spacing: -0.01em; }
+.sk-06-drop { border: 1px solid #dcd6ca; padding: 28px 20px; background: #fffefb; }
+.sk-06-cta { background: #262522; color: #faf8f3; border: 0; padding: 11px 22px; font-size: 12px; letter-spacing: 0.04em; }
+
+/* ============================================================================
+   CONCEPT 07: MODULAR SESSION MATRIX (Ableton / Tiling DAW)
+   ============================================================================ */
+.sk-07 {
+  min-height: 100%; background: #13161b; color: #e5e9f0; font-family: 'Plus Jakarta Sans', sans-serif;
+  display: grid; grid-template-rows: 38px 1fr 130px; font-size: 11px;
+}
+.sk-07-top { display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid #262b36; background: #181c23; }
+.sk-07-matrix { display: grid; grid-template-columns: 95px repeat(4, 1fr); gap: 6px; padding: 12px 14px; align-content: start; }
+.sk-07-colh { font-family: var(--font-mono); font-size: 10px; color: #8c96a8; text-transform: uppercase; padding-bottom: 4px; }
+.sk-07-rowh { font-family: var(--font-mono); font-size: 10px; color: #8c96a8; display: flex; align-items: center; }
+.sk-07-slot {
+  background: #1c212b; border: 1px solid #2b3240; border-radius: 4px; padding: 8px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.sk-07-slot.live { border-color: #34d399; background: rgba(52, 211, 153, 0.1); }
+.sk-07-slot.hot { border-color: #fb7185; background: rgba(251, 113, 133, 0.08); }
+.sk-07-dock { border-top: 1px solid #262b36; background: #101318; padding: 10px 14px; display: grid; grid-template-columns: 180px 1fr; gap: 14px; }
+
+/* ============================================================================
+   CONCEPT 08: VERTICAL FEED LAB (Mobile-Native Creator Deck)
+   ============================================================================ */
+.sk-08 {
+  min-height: 100%; background: #0d0e12; color: #f2f3f7; font-family: 'Plus Jakarta Sans', sans-serif;
+  display: grid; grid-template-columns: minmax(135px, 24%) minmax(0, 1fr) minmax(135px, 24%); font-size: 12px;
+}
+.sk-08-side { border-right: 1px solid #20232d; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #111319; min-width: 0; overflow-wrap: anywhere; }
+.sk-08-side.right { border-right: 0; border-left: 1px solid #20232d; }
+.sk-08-stage { display: grid; place-items: center; padding: 12px; background: #090a0d; min-width: 0; }
+.sk-08-phone {
+  width: min(195px, 100%); height: 350px; border-radius: 22px; border: 2px solid #2e3342; background: #181b24;
+  padding: 14px 12px; display: flex; flex-direction: column; justify-content: space-between; position: relative;
+}
+.sk-08-hud-right { position: absolute; right: 10px; bottom: 68px; display: flex; flex-direction: column; gap: 10px; align-items: center; font-size: 9px; color: rgba(255,255,255,0.75); }
+.sk-08-dot { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); }
+.sk-08-pill { background: #4f6ef7; color: #fff; border: 0; padding: 8px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; width: 100%; }
+
+/* ============================================================================
+   CONCEPTS 09–12: Kiosk Switcher, Tape Mastering, Cinema Zine, Node Pipeline
+   ============================================================================ */
+.sk-09 { min-height: 100%; background: #0e131a; color: #eef2f7; display: grid; grid-template-rows: 40px 1fr 90px; font-size: 12px; }
+.sk-09-top { display: flex; justify-content: space-between; align-items: center; padding: 0 14px; background: #141c26; border-bottom: 1px solid #253244; }
+.sk-09-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 12px; min-width: 0; }
+.sk-09-deck { border: 1px solid #253244; background: #121922; border-radius: 6px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; overflow-wrap: anywhere; }
+.sk-09-deck.pgm { border-color: #06b6d4; }
+.sk-09-strip { border-top: 1px solid #253244; background: #0a0e14; padding: 8px 12px; display: flex; gap: 8px; overflow-x: auto; align-items: center; }
+.sk-09-pill { border: 1px solid #253244; background: #151e29; padding: 6px 10px; border-radius: 4px; font-family: var(--font-mono); font-size: 10.5px; white-space: nowrap; }
+.sk-09-pill.on { border-color: #06b6d4; color: #22d3ee; }
+
+.sk-10 { min-height: 100%; background: #1c1915; color: #f3ede2; display: grid; grid-template-rows: 42px 1fr 96px; font-size: 12px; }
+.sk-10-top { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; border-bottom: 1px solid #352f27; background: #231f1a; }
+.sk-10-wavebox { margin: 12px 16px; border: 1px solid #3d352c; background: #14120f; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sk-10-bars { display: flex; align-items: flex-end; gap: 3px; height: 70px; }
+.sk-10-bars i { flex: 1; background: #6b5d4d; display: block; border-radius: 1px; }
+.sk-10-bars i.hot { background: #f59e0b; }
+
+.sk-11 { min-height: 100%; background: #fdfcf9; color: #17332a; display: grid; grid-template-rows: auto 1fr; font-size: 12px; }
+.sk-11-head { padding: 14px 20px; border-bottom: 1px solid #d6dcd7; display: flex; justify-content: space-between; align-items: baseline; }
+.sk-11-head h3 { margin: 0; font-family: var(--font-serif); font-size: 26px; font-weight: 400; }
+.sk-11-grid { padding: 14px 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.sk-11-card { border: 1px solid #d6dcd7; background: #fff; padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+
+.sk-12 { min-height: 100%; background: #0c1017; color: #e2e8f0; display: grid; grid-template-rows: 40px 1fr; font-size: 12px; }
+.sk-12-top { display: flex; justify-content: space-between; align-items: center; padding: 0 14px; background: #111723; border-bottom: 1px solid #222d40; }
+.sk-12-canvas { padding: 16px; background-image: radial-gradient(rgba(99,102,241,0.16) 1px, transparent 1px); background-size: 16px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-content: center; }
+.sk-12-node { background: #151d2c; border: 1px solid #2c3a54; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.sk-12-node.active { border-color: #10b981; box-shadow: 0 0 0 1px rgba(16,185,129,0.25); }
+.sk-12-port { font-family: var(--font-mono); font-size: 10px; color: #94a3b8; display: flex; justify-content: space-between; }

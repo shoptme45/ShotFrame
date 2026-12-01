@@ -1,4 +1,8 @@
-import {ROOT} from './config.mjs';import path from 'node:path';import fs from 'node:fs';import {maskProfanity} from './moments.mjs';
+import { ROOT } from './config.mjs';
+import path from 'node:path';
+import fs from 'node:fs';
+import { maskProfanity } from './moments.mjs';
+import { mixSfxRustSync, rustCoreAvailable } from './rust-core.mjs';
 // Speech boundaries drive accents; never fabricate reaction labels or dialogue.
 export function effectBeats(words,duration){const out=[];for(let i=0;i<words.length;i++){const w=words[i];if(w.start<.08||w.start>duration-.4)continue;if(!out.length||((w.start-words[i-1].end>.35||/[!?]$/.test(w.text))&&w.start-out.at(-1)>2.8)){out.push(w.start);if(out.length===8)break;}}return out;}
 export function effectAss(beats,{vfx='none',accent='&H0083FF70&',outputFormat='shorts'}={}){if(vfx==='none')return '';const stamp=t=>{const n=Math.round(t*100);return `0:${String(Math.floor(n/6000)).padStart(2,'0')}:${String(Math.floor(n/100)%60).padStart(2,'0')}.${String(n%100).padStart(2,'0')}`;};return beats.map(t=>`Dialogue: 1,${stamp(t)},${stamp(t+.32)},Default,,0,0,0,,{\\an5\\pos(${outputFormat==='video'?960:540},${outputFormat==='video'?540:1080})\\p1\\bord3\\shad0\\1a&HFF&\\3c${accent}\\fscx70\\fscy70\\t(0,300,\\fscx125\\fscy125\\alpha&HFF&)}m -440 -230 l -400 -230 m -440 -230 l -440 -190 m 440 -230 l 400 -230 m 440 -230 l 440 -190 m -440 230 l -400 230 m -440 230 l -440 190 m 440 230 l 400 230 m 440 230 l 440 190${vfx==='reaction'?' m -470 0 l -510 0 m 470 0 l 510 0':''}`).join('\n')+'\n';}
@@ -16,7 +20,16 @@ export const DEFAULT_SOUNDS={zoom:'meme/whoosh',shake:'meme/boom',flash:'meme/sh
  * Mix the effects track: automatic beat accents (soundEffects soft/impact), explicit cues [{at, sound}] (louder,
  * so a chosen boom is heard over speech) and 1 kHz beeps [{start,end}] over masked swear words.
  */
-export function writeEffects(file,beats,duration,{soundEffects='soft',soundVolume=-27,cues=[],beeps=[]}={}){const rate=48000,count=Math.ceil(duration*rate),pcm=Buffer.alloc(count*2);
+function sampleFiles(style){const dir=path.join(SFX_ROOT,style==='impact'?'impact':'soft');const list=fs.readdirSync(dir).filter(n=>n.endsWith('.wav')).sort().map(n=>path.join(dir,n));if(!list.length)throw new Error('No sound accents found in '+dir);return list;}
+export function writeEffects(file,beats,duration,{soundEffects='soft',soundVolume=-27,cues=[],beeps=[]}={}){
+ if(rustCoreAvailable()){
+  const beatFiles=soundEffects!=='off'?sampleFiles(soundEffects):[];
+  const beatSpecs=soundEffects!=='off'?beats.map((at,n)=>({at,file:beatFiles[n%beatFiles.length],gainDb:soundVolume})):[];
+  const cueGainDb=Math.min(-12,soundVolume+11);
+  const cueSpecs=cues.map(c=>{const sf=soundFile(c.sound);return sf&&Number.isFinite(c.at)?{at:c.at,file:sf,gainDb:Number.isFinite(c.gain)?Math.min(-1,c.gain):cueGainDb}:null;}).filter(Boolean);
+  if(mixSfxRustSync({duration,beats:beatSpecs,cues:cueSpecs,beeps},file))return file;
+ }
+ const rate=48000,count=Math.ceil(duration*rate),pcm=Buffer.alloc(count*2);
  const add=(clip,at,gain)=>{const offset=Math.round(at*rate);for(let i=0;i<clip.length&&offset+i<count;i++){if(offset+i<0)continue;const p=(offset+i)*2;pcm.writeInt16LE(Math.max(-32767,Math.min(32767,pcm.readInt16LE(p)+Math.round(clip[i]*gain))),p);}};
  if(soundEffects!=='off'){const set=samples(soundEffects),gain=10**(soundVolume/20);beats.forEach((at,n)=>add(set[n%set.length],at,gain));}
  const cueGain=10**(Math.min(-12,soundVolume+11)/20);for(const c of cues){const s=sound(c.sound);if(s&&Number.isFinite(c.at))add(s,c.at,Number.isFinite(c.gain)?10**(Math.min(-1,c.gain)/20):cueGain);}

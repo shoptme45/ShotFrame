@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShotFrame · New UI Sketch Gallery (12 Concepts)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <div class="studio-brand-mark">SF</div>
+      <div>
+        <h1>ShotFrame · Ground-Up UI Sketch Gallery</h1>
+        <span>12 distinct architectural directions to replace the old UI · interactive screens inside every concept</span>
+      </div>
+    </div>
+    <div class="studio-controls">
+      <div class="mode-tabs" role="tablist" aria-label="View mode">
+        <button type="button" class="mode-tab active" data-mode="grid">All 12 Grid</button>
+        <button type="button" class="mode-tab" data-mode="single">Full-Screen Focus</button>
+        <button type="button" class="mode-tab" data-mode="compare">Side-by-Side Compare</button>
+      </div>
+      <button type="button" class="shell-btn primary" id="exportSelectionBtn">Export Selection Spec (<span id="shortlistCount">0</span>)</button>
+    </div>
+  </header>
+
+  <div class="studio-subbar">
+    <div class="filter-pills" role="group" aria-label="Filter concepts">
+      <button type="button" class="filter-pill active" data-filter="all">All (12)</button>
+      <button type="button" class="filter-pill" data-filter="dark">Dark Workspaces</button>
+      <button type="button" class="filter-pill" data-filter="light">Light / Archival</button>
+      <button type="button" class="filter-pill" data-filter="timeline">Timeline / DAW</button>
+      <button type="button" class="filter-pill" data-filter="minimal">Calm / Visual</button>
+    </div>
+    <div class="shortlist-pill">
+      Selected to build: <strong id="shortlistNames">None yet — click "Select Concept" on any sketch</strong>
+    </div>
+  </div>
+
+  <main id="app"></main>
+
+  <div id="specDrawer" class="spec-drawer" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>Your UI Selection Spec</strong>
+      <button type="button" class="shell-btn" id="closeDrawerBtn">Close</button>
+    </div>
+    <pre id="specText"></pre>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="shell-btn primary" id="copySpecBtn">Copy Selection</button>
+    </div>
+  </div>
+
+  <script src="sketches-1-4.js"></script>
+  <script src="sketches-5-8.js"></script>
+  <script src="sketches-9-12.js"></script>
+  <script>
+    const SKETCHES = [
+      ...(window.SHOTFRAME_SKETCHES_1_4 || []),
+      ...(window.SHOTFRAME_SKETCHES_5_8 || []),
+      ...(window.SHOTFRAME_SKETCHES_9_12 || []),
+    ];
+    const SCREENS = [
+      { id: 'ingest', label: '01 Ingest Movie' },
+      { id: 'moments', label: '02 Moments' },
+      { id: 'editor', label: '03 Clip Editor' },
+      { id: 'queue', label: '04 Export & Queue' },
+    ];
+
+    const state = {
+      mode: 'grid', // 'grid' | 'single' | 'compare'
+      filter: 'all',
+      activeId: '01',
+      compareIds: ['01', '03'],
+      selectedIds: new Set(JSON.parse(localStorage.getItem('sf-sketch-selected') || '[]')),
+      screenBySketch: Object.fromEntries(SKETCHES.map(s => [s.id, 'moments'])),
+    };
+
+    const saveSelection = () => {
+      try { localStorage.setItem('sf-sketch-selected', JSON.stringify([...state.selectedIds])); } catch {}
+    };
+
+    function matchesFilter(s) {
+      if (state.filter === 'all') return true;
+      if (state.filter === 'timeline') return s.tags.includes('timeline') || s.tags.includes('daw') || s.tags.includes('keyboard');
+      if (state.filter === 'minimal') return s.tags.includes('calm') || s.tags.includes('editorial') || s.tags.includes('spatial');
+      return s.tags.includes(state.filter);
+    }
+
+    function renderCard(s, { showCompareBtn = true, showExpandBtn = true } = {}) {
+      const activeScreen = state.screenBySketch[s.id] || 'moments';
+      const isSelected = state.selectedIds.has(s.id);
+      const inCompare = state.compareIds.includes(s.id);
+      return `
+        <article class="sketch-card ${isSelected ? 'is-selected' : ''}" data-sketch="${s.id}">
+          <header class="sketch-meta-head">
+            <div>
+              <span class="sketch-id">Concept ${s.id} · ${s.school}</span>
+              <h2>${s.name}</h2>
+              <p>${s.pitch}</p>
+            </div>
+            <div class="sketch-actions">
+              ${showCompareBtn ? `<button type="button" class="shell-btn" data-toggle-compare="${s.id}">${inCompare ? 'In Compare' : '+ Compare'}</button>` : ''}
+              ${showExpandBtn ? `<button type="button" class="shell-btn" data-focus="${s.id}">Expand</button>` : ''}
+              <button type="button" class="shell-btn ${isSelected ? 'primary' : ''}" data-select="${s.id}">${isSelected ? 'Selected ✓' : 'Select Concept'}</button>
+            </div>
+          </header>
+          <div class="sketch-swatches">
+            ${s.palette.map(hex => `<span class="swatch-chip"><span class="swatch-dot" style="background:${hex}"></span>${hex}</span>`).join('')}
+            <span class="sketch-school">${s.typography}</span>
+          </div>
+          <div class="sketch-viewport">
+            <div class="sketch-viewport-inner">${s.screens[activeScreen]()}</div>
+          </div>
+          <footer class="sketch-foot">
+            <div class="inner-screen-tabs" role="tablist" aria-label="Inner screens for ${s.name}">
+              ${SCREENS.map(sc => `<button type="button" class="inner-tab ${activeScreen === sc.id ? 'active' : ''}" data-screen="${sc.id}" data-target="${s.id}">${sc.label}</button>`).join('')}
+            </div>
+            <span>${s.strengths}</span>
+          </footer>
+        </article>
+      `;
+    }
+
+    function wireInnerNav(viewportEl, sketchId) {
+      if (!viewportEl) return;
+      const mapNav = {
+        '01 ingest': 'ingest', 'import': 'ingest', 'i. source': 'ingest',
+        '02 moments': 'moments', 'moments': 'moments', 'ii. moments': 'moments',
+        '03 cut': 'editor', 'cut': 'editor', 'ii. refine moment': 'editor',
+        '04 queue': 'queue', 'publish': 'queue', 'iii. ready': 'queue',
+      };
+      viewportEl.querySelectorAll('.sk-01-nav span, .sk-02-menu span, .sk-06-steps span').forEach((el) => {
+        const key = el.textContent.trim().toLowerCase();
+        if (mapNav[key]) {
+          el.style.cursor = 'pointer';
+          el.dataset.screen = mapNav[key];
+          el.dataset.target = sketchId;
+        }
+      });
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+      document.querySelectorAll('.filter-pill').forEach(b => b.classList.toggle('active', b.dataset.filter === state.filter));
+      document.getElementById('shortlistCount').textContent = state.selectedIds.size;
+
+      const selectedNames = SKETCHES.filter(s => state.selectedIds.has(s.id)).map(s => `${s.id} ${s.name}`);
+      document.getElementById('shortlistNames').textContent = selectedNames.length
+        ? selectedNames.join(' · ')
+        : 'None yet — click "Select Concept" on any sketch';
+
+      if (state.mode === 'grid') {
+        const list = SKETCHES.filter(matchesFilter);
+        app.innerHTML = `<section class="gallery-grid">${list.map(s => renderCard(s)).join('')}</section>`;
+      } else if (state.mode === 'single') {
+        const current = SKETCHES.find(s => s.id === state.activeId) || SKETCHES[0];
+        app.innerHTML = `
+          <section class="single-stage">
+            <div class="single-nav-strip">
+              ${SKETCHES.map(s => `<button type="button" class="single-nav-btn ${s.id === current.id ? 'active' : ''}" data-focus="${s.id}"><span>${s.id}</span><strong>${s.name}</strong></button>`).join('')}
+            </div>
+            ${renderCard(current, { showExpandBtn: false })}
+          </section>
+        `;
+      } else {
+        const list = SKETCHES.filter(s => state.compareIds.includes(s.id));
+        const shown = list.length ? list : SKETCHES.slice(0, 2);
+        app.innerHTML = `
+          <div style="padding:16px 24px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <span style="font-size:12px;color:var(--shell-muted)">Toggle concepts in comparison (pick 2–3):</span>
+            ${SKETCHES.map(s => `<button type="button" class="filter-pill ${state.compareIds.includes(s.id) ? 'active' : ''}" data-toggle-compare="${s.id}">${s.id} ${s.name}</button>`).join('')}
+          </div>
+          <section class="compare-grid">${shown.map(s => renderCard(s, { showCompareBtn: false })).join('')}</section>
+        `;
+      }
+      document.querySelectorAll('.sketch-card[data-sketch]').forEach(card => {
+        wireInnerNav(card.querySelector('.sketch-viewport-inner'), card.dataset.sketch);
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const modeBtn = e.target.closest('[data-mode]');
+      if (modeBtn) { state.mode = modeBtn.dataset.mode; render(); return; }
+
+      const filterBtn = e.target.closest('[data-filter]');
+      if (filterBtn) { state.filter = filterBtn.dataset.filter; render(); return; }
+
+      const screenBtn = e.target.closest('[data-screen]');
+      if (screenBtn) {
+        state.screenBySketch[screenBtn.dataset.target] = screenBtn.dataset.screen;
+        render();
+        return;
+      }
+
+      const selectBtn = e.target.closest('[data-select]');
+      if (selectBtn) {
+        const id = selectBtn.dataset.select;
+        if (state.selectedIds.has(id)) state.selectedIds.delete(id);
+        else state.selectedIds.add(id);
+        saveSelection();
+        render();
+        return;
+      }
+
+      const focusBtn = e.target.closest('[data-focus]');
+      if (focusBtn) {
+        state.activeId = focusBtn.dataset.focus;
+        state.mode = 'single';
+        render();
+        return;
+      }
+
+      const cmpBtn = e.target.closest('[data-toggle-compare]');
+      if (cmpBtn) {
+        const id = cmpBtn.dataset.toggleCompare;
+        if (state.compareIds.includes(id)) {
+          if (state.compareIds.length > 1) state.compareIds = state.compareIds.filter(x => x !== id);
+        } else {
+          state.compareIds = [...state.compareIds.slice(-2), id];
+        }
+        render();
+      }
+    });
+
+    document.getElementById('exportSelectionBtn').addEventListener('click', () => {
+      const picked = SKETCHES.filter(s => state.selectedIds.has(s.id));
+      const spec = picked.length
+        ? picked.map(s => `Selected UI Concept ${s.id}: ${s.name} (${s.school})\nPalette: ${s.palette.join(', ')}\nTypography: ${s.typography}\nWhy: ${s.strengths}`).join('\n\n')
+        : 'No concept selected yet. Click "Select Concept" on one or more sketches (e.g., Concept 03 Nocturne Grading Suite or Concept 01 Braun Broadcast Console), then click Export Selection Spec again.';
+      document.getElementById('specText').textContent = spec;
+      document.getElementById('specDrawer').hidden = false;
+    });
+
+    document.getElementById('closeDrawerBtn').addEventListener('click', () => {
+      document.getElementById('specDrawer').hidden = true;
+    });
+
+    document.getElementById('copySpecBtn').addEventListener('click', async () => {
+      const txt = document.getElementById('specText').textContent;
+      try { await navigator.clipboard.writeText(txt); } catch {}
+    });
+
+    render();
+  </script>
+</body>
+</html>

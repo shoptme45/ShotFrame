@@ -31,10 +31,12 @@ export function loudness(transcript){
  };
 }
 
+const strongTri=/\b(?:oh my god|oh my gosh|we did it)\b/i;
+const clipTri=/\bthat'?s a clip\b/i;
 /** Prefix sums of reaction cues per word, so any word range is scored in O(1). */
 export function cueSums(words){
  const sums={laugh:[0],strong:[0],weak:[0],clip:[0],exclaim:[0]};
- words.forEach((w,i)=>{const t=w.text||'',pair=`${words[i-1]?.text||''} ${t}`;sums.laugh[i+1]=sums.laugh[i]+(laugh.test(t)?1:0);sums.strong[i+1]=sums.strong[i]+(strong.test(t)||strong.test(pair)?1:0);sums.weak[i+1]=sums.weak[i]+(weak.test(t)?1:0);sums.clip[i+1]=sums.clip[i]+(clipCue.test(pair)?1:0);sums.exclaim[i+1]=sums.exclaim[i]+(/[!?]$/.test(t)?1:0);});
+ words.forEach((w,i)=>{const t=w.text||'',pair=`${words[i-1]?.text||''} ${t}`,tri=`${words[i-2]?.text||''} ${pair}`;sums.laugh[i+1]=sums.laugh[i]+(laugh.test(t)?1:0);sums.strong[i+1]=sums.strong[i]+(strong.test(t)||strong.test(pair)||strongTri.test(tri)?1:0);sums.weak[i+1]=sums.weak[i]+(weak.test(t)?1:0);sums.clip[i+1]=sums.clip[i]+(clipCue.test(pair)||clipTri.test(tri)?1:0);sums.exclaim[i+1]=sums.exclaim[i]+(/[!?]$/.test(t)?1:0);});
  return {range:(k,a,b)=>sums[k][b]-sums[k][a]};
 }
 
